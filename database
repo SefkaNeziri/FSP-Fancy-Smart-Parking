@@ -1,0 +1,81 @@
+CREATE TABLE public.users (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  email character varying NOT NULL UNIQUE,
+  password_hash character varying NOT NULL,
+  first_name character varying,
+  last_name character varying,
+  phone_number character varying,
+  role character varying NOT NULL DEFAULT 'DRIVER'::character varying,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT users_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.vehicles (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  driver_id uuid NOT NULL,
+  license_plate character varying NOT NULL,
+  brand character varying,
+  model character varying,
+  is_default boolean DEFAULT false,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT vehicles_pkey PRIMARY KEY (id),
+  CONSTRAINT vehicles_driver_id_fkey FOREIGN KEY (driver_id) REFERENCES public.users(id)
+);
+CREATE TABLE public.parking_facilities (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  name character varying NOT NULL,
+  address text NOT NULL,
+  latitude double precision NOT NULL,
+  longitude double precision NOT NULL,
+  hourly_rate numeric NOT NULL CHECK (hourly_rate >= 0::numeric),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT parking_facilities_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.parking_spots (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  facility_id uuid NOT NULL,
+  spot_number character varying NOT NULL,
+  current_status USER-DEFINED NOT NULL DEFAULT 'AVAILABLE'::spot_status,
+  CONSTRAINT parking_spots_pkey PRIMARY KEY (id),
+  CONSTRAINT parking_spots_facility_id_fkey FOREIGN KEY (facility_id) REFERENCES public.parking_facilities(id)
+);
+CREATE TABLE public.reservations (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  driver_id uuid NOT NULL,
+  spot_id uuid NOT NULL,
+  vehicle_id uuid,
+  start_time timestamp with time zone NOT NULL,
+  end_time timestamp with time zone NOT NULL,
+  total_price numeric NOT NULL CHECK (total_price >= 0::numeric),
+  status USER-DEFINED NOT NULL DEFAULT 'PENDING_PAYMENT'::reservation_status,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT reservations_pkey PRIMARY KEY (id),
+  CONSTRAINT reservations_driver_id_fkey FOREIGN KEY (driver_id) REFERENCES public.users(id),
+  CONSTRAINT reservations_spot_id_fkey FOREIGN KEY (spot_id) REFERENCES public.parking_spots(id),
+  CONSTRAINT reservations_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES public.vehicles(id)
+);
+CREATE TABLE public.payments (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  reservation_id uuid NOT NULL,
+  amount numeric NOT NULL CHECK (amount >= 0::numeric),
+  payment_method character varying NOT NULL,
+  payment_status USER-DEFINED NOT NULL DEFAULT 'PENDING'::payment_status,
+  transaction_id character varying,
+  paid_at timestamp with time zone,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT payments_pkey PRIMARY KEY (id),
+  CONSTRAINT payments_reservation_id_fkey FOREIGN KEY (reservation_id) REFERENCES public.reservations(id)
+);
+CREATE TABLE public.notifications (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  driver_id uuid NOT NULL,
+  reservation_id uuid,
+  title character varying NOT NULL,
+  message text NOT NULL,
+  type USER-DEFINED NOT NULL,
+  is_read boolean DEFAULT false,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT notifications_pkey PRIMARY KEY (id),
+  CONSTRAINT notifications_driver_id_fkey FOREIGN KEY (driver_id) REFERENCES public.users(id),
+  CONSTRAINT notifications_reservation_id_fkey FOREIGN KEY (reservation_id) REFERENCES public.reservations(id)
+);
