@@ -1,11 +1,10 @@
-package fsp.parkingApplication.dto.staff;
-
-import java.time.OffsetDateTime;
+package fsp.parkingApplication.dto;
 
 public class IllegalParkingReportDTO {
+
     private String licensePlate;
     private String parkingSpot;
-    private OffsetDateTime reportedAt;
+    private String note;
 
     public String getLicensePlate() {
         return licensePlate;
@@ -23,11 +22,11 @@ public class IllegalParkingReportDTO {
         this.parkingSpot = parkingSpot;
     }
 
-    public OffsetDateTime getReportedAt() {
-        return reportedAt;
+    public String getNote() {
+        return note;
     }
 
-    public void setReportedAt(OffsetDateTime reportedAt) {
-        this.reportedAt = reportedAt;
+    public void setNote(String note) {
+        this.note = note;
     }
 }

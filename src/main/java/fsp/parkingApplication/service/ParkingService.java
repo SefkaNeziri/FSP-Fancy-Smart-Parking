@@ -1,30 +1,15 @@
-
 package fsp.parkingApplication.service;
 
-import fsp.parkingApplication.dto.staff.IllegalParkingReportDTO;
-import org.springframework.stereotype.Service;
+import fsp.parkingApplication.dto.IllegalParkingReportDTO;
 
-@Service
-public class ParkingService implements IParkingService {
+public interface ParkingService {
 
-    @Override
-    public String getLicensePlate(String parkingSpot) {
-        // TODO: Temporary test data until the database is implemented
-        switch (parkingSpot.toUpperCase()) {
-            case "A1":
-                return "AB-11223";
-            case "B2":
-                return "XY-55667";
-            case "C3":
-                return null;
-            default:
-                return null;
-        }
-    }
+    // Check whether a parking spot exists
+    boolean parkingSpotExists(String parkingSpot);
 
-    // TODO: Implement when the database is available
-    @Override
-    public void reportParking(IllegalParkingReportDTO report) {
-        return;
-    }
+    // Staff get expected license plate for a parking spot
+    String getLicensePlate(String parkingSpot);
+
+    // Staff report illegal parking
+    void reportParking(IllegalParkingReportDTO report);
 }
