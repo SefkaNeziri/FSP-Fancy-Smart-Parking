@@ -1,7 +1,6 @@
 package driverservice.controller;
 
 import driverservice.dto.DriverProfileResponse;
-import driverservice.dto.LoginRequest;
 import driverservice.dto.RegisterRequest;
 import driverservice.model.Notification;
 import driverservice.model.Reservation;
@@ -39,12 +38,6 @@ public class DriverController {
     @ResponseStatus(HttpStatus.CREATED)
     public DriverProfileResponse register(@RequestBody RegisterRequest request) {
         return driverService.register(request);
-    }
-
-    // POST /api/drivers/login
-    @PostMapping("/login")
-    public DriverProfileResponse login(@RequestBody LoginRequest request) {
-        return driverService.login(request);
     }
 
     // GET /api/drivers/{id}  -> dashboard data

@@ -134,7 +134,7 @@ public class DriverGatewayController : ControllerBase
             var javaPayload = new { email = request.Email, password = request.Password };
 
             HttpResponseMessage response = await httpClient.PostAsJsonAsync(
-                $"{DriverServiceUrl}/api/drivers/login", javaPayload);
+                $"{DriverServiceUrl}/api/login", javaPayload);
 
             if (response.IsSuccessStatusCode)
             {
