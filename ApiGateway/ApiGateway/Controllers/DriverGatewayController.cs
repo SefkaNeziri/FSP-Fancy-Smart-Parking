@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 [Route("api/driver")]
 public class DriverGatewayController : ControllerBase
 {
-    private const string DriverServiceUrl = "http://localhost:8080";
+    private const string DriverServiceUrl = "http://localhost:9091";
 
     private readonly HttpClient httpClient;
     private readonly INotificationService notificationService;
@@ -108,7 +108,15 @@ public class DriverGatewayController : ControllerBase
                     model = "Car"
                 };
 
-                await httpClient.PostAsJsonAsync($"{DriverServiceUrl}/api/drivers/register", javaPayload);
+                HttpResponseMessage response = await httpClient.PostAsJsonAsync(
+                    $"{DriverServiceUrl}/api/drivers/register", javaPayload);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    string errorBody = await response.Content.ReadAsStringAsync();
+                    return StatusCode((int)response.StatusCode,
+                        string.IsNullOrWhiteSpace(errorBody) ? "Registration failed." : errorBody);
+                }
             }
             catch (Exception ex)
             {
@@ -139,10 +147,17 @@ public class DriverGatewayController : ControllerBase
             if (response.IsSuccessStatusCode)
             {
                 string body = await response.Content.ReadAsStringAsync();
-                return Ok(body);
+                return Content(body, "application/json");
             }
 
-            return Unauthorized("Wrong email or password.");
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                return Unauthorized("Wrong email or password.");
+            }
+
+            string errorBody = await response.Content.ReadAsStringAsync();
+            return StatusCode((int)response.StatusCode,
+                string.IsNullOrWhiteSpace(errorBody) ? "Login failed." : errorBody);
         }
         catch (Exception e)
         {

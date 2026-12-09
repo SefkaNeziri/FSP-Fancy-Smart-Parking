@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Use case 3 (register / login) + driver data (vehicles, reservations, notifications).
+ * Use case 3 (register) + driver data (vehicles, reservations, notifications).
  */
 @RestController
 @RequestMapping("/api/drivers")

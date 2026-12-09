@@ -1,9 +1,11 @@
 package fsp.driverFrontend;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -114,7 +116,7 @@ public class ApiClient {
     try {
       String url = String.format(
           "%s/api/driver/cancel?email=%s&parkingSpot=%s",
-          GATEWAY_URL, escape(email), escape(spotId)
+          GATEWAY_URL, encodeQuery(email), encodeQuery(spotId)
       );
 
       HttpRequest request = HttpRequest.newBuilder()
@@ -140,11 +142,11 @@ public class ApiClient {
    */
   public static List<String> getNotifications(String email) {
     List<String> result = new ArrayList<>();
+    if (email == null || email.isBlank()) {
+      return result;
+    }
     try {
-      String url = GATEWAY_URL + "/api/Notifications";
-      if (email != null && !email.isBlank()) {
-        url += "/" + email;
-      }
+      String url = GATEWAY_URL + "/api/Notifications?email=" + encodeQuery(email.trim());
 
       HttpRequest request = HttpRequest.newBuilder()
           .uri(URI.create(url))
@@ -175,6 +177,11 @@ public class ApiClient {
       System.out.println("[ApiClient] Gateway offline, cannot fetch notifications: " + e.getMessage());
     }
     return result;
+  }
+
+  private static String encodeQuery(String input) {
+    if (input == null) return "";
+    return URLEncoder.encode(input, StandardCharsets.UTF_8);
   }
 
   private static String escape(String input) {
