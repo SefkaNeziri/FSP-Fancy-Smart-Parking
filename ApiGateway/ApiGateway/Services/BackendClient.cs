@@ -73,6 +73,47 @@ public sealed class BackendClient(HttpClient http, IConfiguration config, ILogge
         }
     }
 
+    /// <summary>
+    /// GET for the gRPC services: returns the data, or throws a BackendException with the
+    /// HTTP status and the backend's message (status 503 when the backend is not reachable).
+    /// </summary>
+    public async Task<T> GetOrThrowAsync<T>(string url, CancellationToken cancellationToken = default)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.GetAsync(url, cancellationToken);
+        }
+        catch (HttpRequestException e)
+        {
+            logger.LogWarning("Backend not reachable: {Url} ({Message})", url, e.Message);
+            throw new BackendException(503, "The driver service is not reachable. Please try again later.");
+        }
+
+        using (response)
+        {
+            string content = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new BackendException((int)response.StatusCode, ReadMessage(content) ?? response.ReasonPhrase ?? "Error");
+            }
+            return JsonSerializer.Deserialize<T>(content, Json)!;
+        }
+    }
+
+    private static string? ReadMessage(string json)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            return document.RootElement.TryGetProperty("message", out JsonElement message) ? message.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body)
     {
         var request = new HttpRequestMessage(method, url);
@@ -96,4 +137,10 @@ public sealed class BackendClient(HttpClient http, IConfiguration config, ILogge
         })
         { StatusCode = StatusCodes.Status503ServiceUnavailable };
     }
+}
+
+/// <summary>An error answer from a backend (HTTP status + readable message).</summary>
+public sealed class BackendException(int status, string message) : Exception(message)
+{
+    public int Status { get; } = status;
 }

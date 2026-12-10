@@ -40,7 +40,4 @@ public final class ApiModels {
     public record Payment(UUID id, UUID reservationId, BigDecimal amount, String paymentMethod,
                           String paymentStatus, String transactionId) {
     }
-
-    public record Notification(UUID id, String title, String message, String type, OffsetDateTime createdAt) {
-    }
 }

@@ -115,12 +115,7 @@ public final class ApiClient {
         return post("/payments", body, ApiModels.Payment.class);
     }
 
-    // ------------------------------------------------------------ use case 5: notifications
-
-    public static List<ApiModels.Notification> getNotifications(UUID driverId) {
-        return get("/" + driverId + "/notifications",
-                new TypeReference<List<ApiModels.Notification>>() {});
-    }
+    // Use case 5 (notifications) uses gRPC instead of REST: see NotificationClient.
 
     // ------------------------------------------------------------ HTTP helpers
 

@@ -17,6 +17,15 @@ Branch: `feature/gateway-integration`. The architecture is unchanged: all apps �
 * A stopped backend gives a readable 503 message in the apps; a stopped gateway gives
   "Cannot reach the API Gateway" in the desktop app.
 
+## Second network technology: gRPC
+
+SEP3 requires at least two network technologies. Besides REST, the driver desktop app now gets its
+notifications over **gRPC** from the gateway (port 5267, contract `proto/notifications.proto`, Java and C#
+code generated from the same file): one call for the list and a server stream that pushes new notifications
+live while the notifications screen is open. Tested: a reservation and a cancellation appeared in the open
+app after about 2 seconds; a stopped backend or gateway gives a readable message.
+Only the gateway and the desktop app changed; the other apps are not affected.
+
 ## Everyone
 
 * **Change the Supabase password** – the old one was committed in `driver-service/.../application.properties`
@@ -56,7 +65,8 @@ Spot statuses: Available, Booked, In Use, Unavailable. Optional admin login: `PO
 ## Sefka – driver desktop app
 
 Connected to the gateway with real data. `DemoData` was replaced by `Session` (logged-in driver) and
-`ApiClient` (REST calls to `http://localhost:5266/api/driver`). New fields: license plate (register screen)
+`ApiClient` (REST calls to `http://localhost:5266/api/driver`). Notifications use gRPC (`NotificationClient`,
+port 5267) with live updates while the screen is open. New fields: license plate (register screen)
 and card number (payments screen). The Android `DriverApp` still uses demo data.
 
 ## Szczepan – driver-service
@@ -75,3 +85,4 @@ and card number (payments screen). The Android `DriverApp` still uses demo data.
 * Removed the gateway's own in-memory copies (notification list, reminder timer, gRPC demo service, admin test
   lists): notifications, reminders and admin data now come from the database through the driver-service.
 * No HTTPS redirect, so the apps can use `http://localhost:5266`.
+* gRPC notification service (`Grpc/NotificationGrpcService.cs`) on port 5267; ports are in `appsettings.json` → `Kestrel`.

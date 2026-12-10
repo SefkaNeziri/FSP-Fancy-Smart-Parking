@@ -14,6 +14,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javafx.version>21.0.5</javafx.version>
         <spring-boot.version>4.0.0</spring-boot.version>
+        <fsp.grpc.version>1.68.1</fsp.grpc.version>
+        <fsp.protobuf.version>3.25.5</fsp.protobuf.version>
     </properties>
 
     <dependencyManagement>
@@ -88,6 +90,35 @@
             <version>2.18.2</version>
         </dependency>
 
+        <!-- gRPC client for the notifications of the driver desktop app (gateway port 5267) -->
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-netty-shaded</artifactId>
+            <version>${fsp.grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-protobuf</artifactId>
+            <version>${fsp.grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-stub</artifactId>
+            <version>${fsp.grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>${fsp.protobuf.version}</version>
+        </dependency>
+        <!-- needed by the generated gRPC code on Java 9+ -->
+        <dependency>
+            <groupId>org.apache.tomcat</groupId>
+            <artifactId>annotations-api</artifactId>
+            <version>6.0.53</version>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- BCrypt password hashing -->
         <dependency>
             <groupId>org.springframework.security</groupId>
@@ -96,7 +127,36 @@
     </dependencies>
 
     <build>
+        <extensions>
+            <!-- detects the operating system, so the right protoc compiler is downloaded -->
+            <extension>
+                <groupId>kr.motd.maven</groupId>
+                <artifactId>os-maven-plugin</artifactId>
+                <version>1.7.1</version>
+            </extension>
+        </extensions>
         <plugins>
+            <!-- generates the Java gRPC classes from proto/notifications.proto (shared with the C# gateway) -->
+            <plugin>
+                <groupId>org.xolstice.maven.plugins</groupId>
+                <artifactId>protobuf-maven-plugin</artifactId>
+                <version>0.6.1</version>
+                <configuration>
+                    <protoSourceRoot>${project.basedir}/proto</protoSourceRoot>
+                    <protocArtifact>com.google.protobuf:protoc:${fsp.protobuf.version}:exe:${os.detected.classifier}</protocArtifact>
+                    <pluginId>grpc-java</pluginId>
+                    <pluginArtifact>io.grpc:protoc-gen-grpc-java:${fsp.grpc.version}:exe:${os.detected.classifier}</pluginArtifact>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>compile</goal>
+                            <goal>compile-custom</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
             <!-- Compile Java code -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

@@ -1,0 +1,44 @@
+// gRPC contract between the driver desktop app (Java) and the API Gateway (C#).
+// Used for the driver notifications (use case 5): reservation confirmed, time running out, cancelled.
+//
+// Why gRPC here (and REST for the rest of the app):
+//  - one typed contract (this file) generates the code for both Java and C#
+//  - binary messages over HTTP/2 are faster than JSON over HTTP/1.1
+//  - server streaming: the gateway pushes new notifications to the app while it is open,
+//    which plain REST request/response cannot do
+
+syntax = "proto3";
+
+package fsp.notifications;
+
+option csharp_namespace = "ApiGateway.Grpc";
+option java_package = "fsp.driverFrontend.grpc";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+
+service DriverNotifications {
+  // All notifications of the driver, newest first.
+  rpc GetNotifications (DriverRequest) returns (NotificationList);
+
+  // Stays open and sends every NEW notification as soon as it exists (server streaming).
+  rpc WatchNotifications (DriverRequest) returns (stream Notification);
+}
+
+message DriverRequest {
+  string driver_id = 1;
+}
+
+message Notification {
+  string id = 1;
+  string reservation_id = 2;   // empty when not linked to a reservation
+  string title = 3;
+  string message = 4;
+  string type = 5;             // RESERVATION_CONFIRMATION / EXPIRATION_WARNING / CANCELLATION
+  bool is_read = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message NotificationList {
+  repeated Notification notifications = 1;
+}

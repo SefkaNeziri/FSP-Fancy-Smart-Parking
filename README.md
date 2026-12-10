@@ -4,14 +4,20 @@ All three applications talk to the system through the **C# API Gateway**. The ga
 request to the Java backend that owns the data, and the backends read and write PostgreSQL.
 
 ```
-Driver desktop app (JavaFX) ──REST──►                ──REST──► driver-service (Java, :9091) ──► PostgreSQL
-Staff mobile app (Android)  ──REST──►  API Gateway   ──REST──► staff backend  (Java, :9090) ──► PostgreSQL
-Admin website (Blazor)      ──REST──►  (C#, :5266)   ──REST──► driver-service /api/admin   ──► PostgreSQL
+Driver desktop app (JavaFX) ──REST + gRPC──►                ──REST──► driver-service (Java, :9091) ──► PostgreSQL
+Staff mobile app (Android)  ──REST────────►  API Gateway    ──REST──► staff backend  (Java, :9090) ──► PostgreSQL
+Admin website (Blazor)      ──REST────────►  (C#)           ──REST──► driver-service /api/admin   ──► PostgreSQL
+                                             REST :5266, gRPC :5267
 ```
+
+**Network technologies:** REST for all apps and between the gateway and the backends, and **gRPC** for the
+driver notifications (desktop app ↔ gateway, contract [`proto/notifications.proto`](proto/notifications.proto)):
+`GetNotifications` returns the list, `WatchNotifications` is a server stream that pushes every new notification
+(reservation confirmed, time running out, cancelled) to the app while the notifications screen is open.
 
 | Component | Folder | Port |
 |---|---|---|
-| API Gateway (C#) | `ApiGateway/` | 5266 |
+| API Gateway (C#) | `ApiGateway/` | 5266 (REST), 5267 (gRPC) |
 | driver-service (Java, Spring Boot) – drivers, reservations, payments, notifications, admin data | `driver-service/` | 9091 |
 | staff backend (Java, Spring Boot) – staff login, plate check, illegal parking reports | `src/main/java/fsp/parkingApplication` | 9090 |
 | Driver desktop app (JavaFX) | `src/main/java/fsp/driverFrontend` | – |
@@ -60,7 +66,7 @@ Test accounts in `seed.sql`: `admin@fsp.dk / admin123`, `staff@fsp.dk / staff123
 | `PUT /api/driver/reservations/{id}/cancel` | `PUT /api/reservations/{id}/cancel` |
 | `POST /api/driver/payments` | `POST /api/payments` |
 | `GET /api/driver/payments/{id}/receipt` | `GET /api/payments/{id}/receipt` |
-| `GET /api/driver/{driverId}/notifications` | `GET /api/drivers/{id}/notifications` |
+| gRPC `DriverNotifications` on port 5267 | `GET /api/drivers/{id}/notifications` (polled every 3 s for the stream) |
 
 (also: profile, vehicles, single facility, reservation details, time left, payment methods)
 

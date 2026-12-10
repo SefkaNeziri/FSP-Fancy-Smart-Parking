@@ -23,6 +23,12 @@ public class DriverApp extends Application {
     stage.show();
   }
 
+  // close the gRPC connection to the gateway when the window is closed
+  @Override
+  public void stop() {
+    NotificationClient.shutdown();
+  }
+
   public static void main(String[] args) {
     launch(args);
   }
