@@ -25,6 +25,9 @@ public class ParkingSpot {
     @Column(name = "current_status")
     private String currentStatus = "AVAILABLE";
 
+    @Column(name = "is_accessible")
+    private boolean accessible;
+
     public ParkingSpot() {
     }
 
@@ -39,4 +42,7 @@ public class ParkingSpot {
 
     public String getCurrentStatus() { return currentStatus; }
     public void setCurrentStatus(String currentStatus) { this.currentStatus = currentStatus; }
+
+    public boolean isAccessible() { return accessible; }
+    public void setAccessible(boolean accessible) { this.accessible = accessible; }
 }

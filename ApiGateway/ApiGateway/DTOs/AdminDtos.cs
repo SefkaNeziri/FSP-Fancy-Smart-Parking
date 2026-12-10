@@ -1,20 +1,6 @@
 namespace ApiGateway.DTOs;
 
-public class AdminSpotDto
-{
-    public string SpotNumber { get; set; } = "";
-    public string SpotType { get; set; } = "REGULAR";
-    public Guid FacilityId { get; set; }
-}
-
-public class AdminFacilityDto
-{
-    public string Name { get; set; } = "";
-    public string Address { get; set; } = "";
-    public double Latitude { get; set; }
-    public double Longitude { get; set; }
-    public double HourlyRate { get; set; }
-}
+// ---------------------------------------------------------------- shapes used by the admin website (Blazor)
 
 public class UserAccountDto
 {
@@ -30,6 +16,7 @@ public class UserStatusDto
     public bool IsActive { get; set; }
 }
 
+/// <summary>A price is the hourly rate of one parking facility (always DKK).</summary>
 public class ParkingPriceDto
 {
     public Guid Id { get; set; }
@@ -46,3 +33,11 @@ public class AdminParkingSpotDto
     public string Status { get; set; } = "Available";
     public bool IsAccessible { get; set; }
 }
+
+// ---------------------------------------------------------------- shapes returned by the Java driver-service
+
+public record JavaAdminUser(Guid Id, string? FirstName, string? LastName, string Email, string Role, bool Active);
+
+public record JavaFacility(Guid Id, string Name, string Address, double Latitude, double Longitude, decimal HourlyRate);
+
+public record JavaAdminSpot(Guid Id, Guid FacilityId, string? FacilityName, string SpotNumber, string Status, bool Accessible);

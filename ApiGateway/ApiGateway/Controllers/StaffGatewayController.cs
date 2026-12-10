@@ -1,68 +1,31 @@
 namespace ApiGateway.Controllers;
 
-using System.Net.Http.Json;
-using ApiGateway.DTOs;
+using System.Text.Json;
+using ApiGateway.Services;
 using Microsoft.AspNetCore.Mvc;
 
+/// <summary>
+/// Entry point for the parking staff mobile app. Every route is forwarded to the Java staff backend,
+/// which reads and writes the database.
+/// </summary>
 [ApiController]
 [Route("api/staff")]
-public class StaffGatewayController : ControllerBase
+public class StaffGatewayController(BackendClient backend) : ControllerBase
 {
-    private const string StaffServiceUrl = "http://localhost:9090";
+    private string Staff => backend.StaffService;
 
-    private readonly HttpClient httpClient;
+    // Staff login: only users with the role STAFF are accepted (checked by the staff backend)
+    [HttpPost("login")]
+    public Task<IActionResult> Login([FromBody] JsonElement body) =>
+        backend.ForwardAsync(HttpMethod.Post, $"{Staff}/api/staff-login", body);
 
-    public StaffGatewayController(HttpClient httpClient)
-    {
-        this.httpClient = httpClient;
-    }
-
-    // Use Case 8 & 9: Get expected license plate for a parking spot from Java staff backend
+    // Use cases 8 and 9: expected license plate for a parking spot, e.g. "(DK) AB12345"
     [HttpGet("parking-spots/{parkingSpot}")]
-    public async Task<ActionResult<string>> GetLicensePlate([FromRoute] string parkingSpot)
-    {
-        try
-        {
-            string url = $"{StaffServiceUrl}/api/parking-spots/{parkingSpot}";
-            string licensePlate = await httpClient.GetStringAsync(url);
-            return Ok(licensePlate);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
-    }
+    public Task<IActionResult> GetLicensePlate([FromRoute] string parkingSpot) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Staff}/api/parking-spots/{Uri.EscapeDataString(parkingSpot)}");
 
-    // Report illegally parked car to Java staff backend
+    // Report an illegally parked car: {licensePlate: "(DK) AB12345", parkingSpot, note}
     [HttpPost("report")]
-    public async Task<ActionResult> ReportIllegalParking([FromBody] IllegalParkingReportDto report)
-    {
-        try
-        {
-            string url = $"{StaffServiceUrl}/api/parking-spots/report";
-            HttpResponseMessage response = await httpClient.PostAsJsonAsync(url, report);
-            response.EnsureSuccessStatusCode();
-            return Ok(report);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
-    }
-
-    [HttpPost("scan")]
-    public ActionResult<ScanParkedCarDto> ScanParkedCar([FromBody] ScanParkedCarDto request)
-    {
-        try
-        {
-            return Ok(request);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
-    }
+    public Task<IActionResult> ReportIllegalParking([FromBody] JsonElement body) =>
+        backend.ForwardAsync(HttpMethod.Post, $"{Staff}/api/parking-spots/report", body);
 }

@@ -34,6 +34,10 @@ public class User {
 
     private String role = "DRIVER";
 
+    // admin can deactivate an account (use case 10); inactive users cannot log in
+    @Column(name = "is_active")
+    private boolean active = true;
+
     @Column(name = "created_at")
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
@@ -63,6 +67,9 @@ public class User {
 
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }

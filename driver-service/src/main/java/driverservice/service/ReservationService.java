@@ -83,9 +83,12 @@ public class ReservationService {
         reservation.setStatus("PENDING_PAYMENT");
         reservation = reservationRepository.save(reservation);
 
-        // 4. lock the spot -> nobody else can book it
-        spot.setCurrentStatus("RESERVED");
-        spotRepository.save(spot);
+        // 4. lock the spot -> nobody else can book it.
+        //    The UPDATE only succeeds while the spot is still AVAILABLE, so two drivers
+        //    reserving at the same moment cannot both get it (the transaction rolls back).
+        if (spotRepository.reserveIfAvailable(spot.getId()) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Spot is not available");
+        }
 
         // 5. notify the driver (use case 5, trigger A)
         notificationService.send(request.driverId(), reservation.getId(), "Reservation successful",

@@ -1,18 +1,21 @@
-
 package fsp.driverFrontend.Controller;
 
-import fsp.driverFrontend.DemoData;
+import fsp.driverFrontend.ApiClient;
 import fsp.driverFrontend.Navigator;
+import fsp.driverFrontend.ReservationView;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ListView;
 
+/**
+ * Use case 6: the driver's reservations (from the server) and cancelling one.
+ */
 public class ReservationsController {
 
   @FXML
-  private ListView<DemoData.Reservation> reservationList;
+  private ListView<ReservationView> reservationList;
 
   // Loads the current driver's reservations.
   @FXML
@@ -21,16 +24,18 @@ public class ReservationsController {
   }
 
   private void refreshReservations() {
-    reservationList.getItems().setAll(
-        DemoData.myReservations()
-    );
+    try {
+      reservationList.getItems().setAll(ReservationView.loadForCurrentDriver());
+    } catch (ApiClient.ApiException e) {
+      showMessage(e.getMessage());
+    }
   }
 
   // Cancels the selected reservation.
   @FXML
   private void handleCancel() {
 
-    DemoData.Reservation selected =
+    ReservationView selected =
         reservationList.getSelectionModel().getSelectedItem();
 
     if (selected == null) {
@@ -38,15 +43,9 @@ public class ReservationsController {
       return;
     }
 
-    if (selected.cancelled) {
-      showMessage("This reservation is already cancelled.");
-      return;
-    }
-
-    if (!selected.start.isAfter(
-        java.time.LocalDateTime.now())) {
-      showMessage("Past or started reservations "
-          + "cannot be cancelled in this demo.");
+    String status = selected.reservation().status();
+    if ("CANCELLED".equals(status) || "COMPLETED".equals(status)) {
+      showMessage("This reservation cannot be cancelled any more.");
       return;
     }
 
@@ -57,8 +56,7 @@ public class ReservationsController {
     confirmation.setTitle("Cancel Reservation");
     confirmation.setHeaderText("Confirm cancellation");
     confirmation.setContentText(
-        "Do you want to cancel reservation #"
-            + selected.id + "?"
+        "Do you want to cancel the reservation for " + selected.spotLabel() + "?"
     );
 
     if (confirmation.showAndWait()
@@ -67,23 +65,15 @@ public class ReservationsController {
       return;
     }
 
-    // Update reservation status locally
-    selected.cancelled = true;
-
-    // Send cancellation to C# Gateway to trigger cancellation notification (Use Case 6)
-    fsp.driverFrontend.ApiClient.cancelReservation(
-        DemoData.currentDriverEmail,
-        selected.spot.id
-    );
-
-    DemoData.notifications.add(
-        DemoData.currentDriverEmail
-            + ": Reservation #" + selected.id
-            + " was cancelled."
-    );
+    // The server cancels it, frees the spot, refunds a payment and sends a notification.
+    try {
+      ApiClient.cancelReservation(selected.reservation().id());
+      showMessage("The reservation was cancelled. If it was paid, the payment will be refunded.");
+    } catch (ApiClient.ApiException e) {
+      showMessage(e.getMessage());
+    }
 
     refreshReservations();
-    showMessage("Reservation #" + selected.id + " was cancelled successfully.");
   }
 
   @FXML

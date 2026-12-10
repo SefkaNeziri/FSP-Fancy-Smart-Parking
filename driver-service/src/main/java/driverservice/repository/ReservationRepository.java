@@ -14,4 +14,6 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     List<Reservation> findByDriverIdAndStatusIn(UUID driverId, List<String> statuses);
 
     List<Reservation> findByStatusIn(List<String> statuses);
+
+    boolean existsBySpotId(UUID spotId);
 }

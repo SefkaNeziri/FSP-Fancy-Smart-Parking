@@ -1,34 +1,54 @@
-
 package fsp.driverFrontend.Controller;
 
-import fsp.driverFrontend.DemoData;
+import fsp.driverFrontend.ApiClient;
+import fsp.driverFrontend.ApiModels;
 import fsp.driverFrontend.Navigator;
+import fsp.driverFrontend.ReservationView;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 
+import java.util.Locale;
+
+/**
+ * Use case 4: pay for a reservation. The payment is simulated by the server
+ * (any 16-digit card number is accepted), but it is saved in the database.
+ */
 public class PaymentsController {
 
   @FXML
-  private ComboBox<DemoData.Reservation> reservationComboBox;
+  private ComboBox<ReservationView> reservationComboBox;
 
   @FXML
   private Label paymentDetailsLabel;
 
   @FXML
-  private void initialize() {
+  private TextField cardNumberField;
 
-    reservationComboBox.getItems().setAll(
-        DemoData.myReservations().stream()
-            .filter(r -> !r.cancelled)
-            .toList()
-    );
+  @FXML
+  private void initialize() {
 
     reservationComboBox.valueProperty().addListener(
         (observable, oldValue, newValue) -> updateDetails()
     );
+
+    loadUnpaidReservations();
+  }
+
+  // Only reservations that still wait for payment can be paid.
+  private void loadUnpaidReservations() {
+    try {
+      reservationComboBox.getItems().setAll(
+          ReservationView.loadForCurrentDriver().stream()
+              .filter(r -> "PENDING_PAYMENT".equals(r.reservation().status()))
+              .toList()
+      );
+    } catch (ApiClient.ApiException e) {
+      showMessage(e.getMessage());
+    }
 
     reservationComboBox.getSelectionModel().selectFirst();
     updateDetails();
@@ -37,32 +57,30 @@ public class PaymentsController {
   // Displays information about the selected reservation.
   private void updateDetails() {
 
-    DemoData.Reservation selected =
+    ReservationView selected =
         reservationComboBox.getValue();
 
     if (selected == null) {
       paymentDetailsLabel.setText(
-          "No active reservations found."
+          "No unpaid reservations found."
       );
       return;
     }
 
-    String status = selected.paid ? "PAID" : "UNPAID";
-
     paymentDetailsLabel.setText(
-        String.format(
-            "Total: €%.2f | Status: %s",
-            selected.getTotalPrice(),
-            status
+        String.format(Locale.US,
+            "Total: %.2f DKK | Status: %s",
+            selected.reservation().totalPrice(),
+            selected.reservation().status()
         )
     );
   }
 
-  // DEMO: Changes the status but does not process an actual payment.
+  // Sends the payment to the server.
   @FXML
   private void handleSimulatePayment() {
 
-    DemoData.Reservation selected =
+    ReservationView selected =
         reservationComboBox.getValue();
 
     if (selected == null) {
@@ -70,24 +88,22 @@ public class PaymentsController {
       return;
     }
 
-    if (selected.paid) {
-      showMessage("This reservation is already marked as paid.");
+    String cardNumber = cardNumberField.getText().replaceAll("\\s+", "");
+    if (!cardNumber.matches("\\d{16}")) {
+      showMessage("Please enter a card number with 16 digits.");
       return;
     }
 
-    selected.paid = true;
+    try {
+      ApiModels.Payment payment = ApiClient.pay(selected.reservation().id(), "CARD", cardNumber);
+      cardNumberField.clear();
+      showMessage("Payment successful. Transaction: " + payment.transactionId());
+    } catch (ApiClient.ApiException e) {
+      // e.g. "Payment failed, please try again" - the driver can try again
+      showMessage(e.getMessage());
+    }
 
-    DemoData.notifications.add(
-        DemoData.currentDriverEmail
-            + ": Demo payment completed for reservation #"
-            + selected.id + "."
-    );
-
-    updateDetails();
-
-    showMessage(
-        "Demo payment successful. No money was charged."
-    );
+    loadUnpaidReservations();
   }
 
   @FXML
@@ -98,7 +114,7 @@ public class PaymentsController {
   private void showMessage(String message) {
     Alert alert = new Alert(Alert.AlertType.INFORMATION);
     alert.setTitle("Fancy Smart Parking");
-    alert.setHeaderText("Payments - Demo Mode");
+    alert.setHeaderText("Payments");
     alert.setContentText(message);
     alert.showAndWait();
   }

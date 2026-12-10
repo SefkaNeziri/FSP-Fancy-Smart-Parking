@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -22,6 +23,8 @@ import java.util.UUID;
  */
 @Service
 public class DriverService {
+
+    private static final Set<String> DRIVER_APP_ROLES = Set.of("DRIVER", "STAFF");
 
     private final UserRepository userRepository;
     private final VehicleRepository vehicleRepository;
@@ -67,7 +70,8 @@ public class DriverService {
         // 3. create his first vehicle
         Vehicle vehicle = new Vehicle();
         vehicle.setDriverId(user.getId());
-        vehicle.setLicensePlate(request.licensePlate());
+        vehicle.setLicensePlate(request.licensePlate().trim().toUpperCase());
+        vehicle.setCountryCode(request.countryCode());
         vehicle.setBrand(request.brand());
         vehicle.setModel(request.model());
         vehicle.setIsDefault(true);
@@ -81,8 +85,14 @@ public class DriverService {
         User user = userRepository.findByEmail(request.email())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password"));
 
-        if (!passwordHasher.matches(request.password(), user.getPasswordHash())) {
+        // Drivers and parking staff may use the driver app (e.g. staff parking with a discount).
+        // A wrong role is answered exactly like a wrong password.
+        if (!passwordHasher.matches(request.password(), user.getPasswordHash())
+                || !DRIVER_APP_ROLES.contains(user.getRole())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
+        }
+        if (!user.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account is deactivated");
         }
         return buildProfile(user, "Logged in successfully.");
     }

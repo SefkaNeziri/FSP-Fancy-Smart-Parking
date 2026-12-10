@@ -22,6 +22,10 @@ public class Vehicle {
     @Column(name = "license_plate")
     private String licensePlate;
 
+    // e.g. "DK" - used by the staff app to show "(DK) AB12345"
+    @Column(name = "country_code")
+    private String countryCode;
+
     private String brand;
 
     private String model;
@@ -43,6 +47,9 @@ public class Vehicle {
 
     public String getLicensePlate() { return licensePlate; }
     public void setLicensePlate(String licensePlate) { this.licensePlate = licensePlate; }
+
+    public String getCountryCode() { return countryCode; }
+    public void setCountryCode(String countryCode) { this.countryCode = countryCode; }
 
     public String getBrand() { return brand; }
     public void setBrand(String brand) { this.brand = brand; }

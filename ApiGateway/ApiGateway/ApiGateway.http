@@ -1,6 +1,25 @@
-@ApiGateway_HostAddress = http://localhost:5266
+@Gateway = http://localhost:5266
 
-GET {{ApiGateway_HostAddress}}/weatherforecast/
-Accept: application/json
+### Driver login (driver desktop app)
+POST {{Gateway}}/api/driver/login
+Content-Type: application/json
 
-###
+{ "email": "driver@fsp.dk", "password": "driver123" }
+
+### Nearby facilities
+GET {{Gateway}}/api/driver/facilities?lat=55.86&lng=9.85
+
+### Staff login (staff mobile app)
+POST {{Gateway}}/api/staff/login
+Content-Type: application/json
+
+{ "email": "staff@fsp.dk", "password": "staff123" }
+
+### Expected license plate on a spot
+GET {{Gateway}}/api/staff/parking-spots/A1
+
+### Admin website: users
+GET {{Gateway}}/api/users
+
+### Admin website: spots
+GET {{Gateway}}/api/parking-spots

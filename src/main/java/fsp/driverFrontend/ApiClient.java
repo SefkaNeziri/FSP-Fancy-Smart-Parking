@@ -1,191 +1,183 @@
 package fsp.driverFrontend;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+import java.net.ConnectException;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
-import java.util.ArrayList;
+import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
- * HTTP client connecting the JavaFX Driver Frontend to the C# API Gateway and Notification Service.
+ * REST client of the driver desktop app.
+ * Every request goes to the C# API Gateway, which forwards it to the Java driver-service
+ * (and the driver-service reads and writes the database).
  */
-public class ApiClient {
+public final class ApiClient {
 
-  private static final String GATEWAY_URL = "http://localhost:5266";
+    /** The C# API Gateway - all driver routes start with /api/driver. */
+    private static final String SERVER_URL = "http://localhost:5266/api/driver";
 
-  private static final HttpClient client = HttpClient.newBuilder()
-      .connectTimeout(Duration.ofSeconds(3))
-      .build();
+    private static final HttpClient CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(3))
+            .build();
 
-  /**
-   * Verifies driver credentials against the database via C# Gateway -> Java driver-service.
-   * Returns true if the email and password match a registered account.
-   */
-  public static boolean login(String email, String password) {
-    try {
-      String json = String.format(
-          "{\"email\":\"%s\",\"password\":\"%s\"}",
-          escape(email), escape(password)
-      );
+    private static final ObjectMapper JSON = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
-      HttpRequest request = HttpRequest.newBuilder()
-          .uri(URI.create(GATEWAY_URL + "/api/driver/login"))
-          .header("Content-Type", "application/json")
-          .POST(HttpRequest.BodyPublishers.ofString(json))
-          .timeout(Duration.ofSeconds(5))
-          .build();
-
-      HttpResponse<String> response = client.send(
-          request,
-          HttpResponse.BodyHandlers.ofString()
-      );
-
-      return response.statusCode() >= 200 && response.statusCode() < 300;
-    } catch (Exception e) {
-      System.out.println("[ApiClient] Login failed - Gateway offline: " + e.getMessage());
-      return false;
+    private ApiClient() {
     }
-  }
 
-  /**
-   * Registers a driver account via the C# Gateway.
-   */
-  public static boolean register(String name, String email, String password) {
-    try {
-      String json = String.format(
-          "{\"fullName\":\"%s\",\"email\":\"%s\",\"password\":\"%s\"}",
-          escape(name), escape(email), escape(password)
-      );
-
-      HttpRequest request = HttpRequest.newBuilder()
-          .uri(URI.create(GATEWAY_URL + "/api/driver/register"))
-          .header("Content-Type", "application/json")
-          .POST(HttpRequest.BodyPublishers.ofString(json))
-          .timeout(Duration.ofSeconds(3))
-          .build();
-
-      HttpResponse<String> response = client.send(
-          request,
-          HttpResponse.BodyHandlers.ofString()
-      );
-
-      return response.statusCode() >= 200 && response.statusCode() < 300;
-    } catch (Exception e) {
-      System.out.println("[ApiClient] Gateway offline or unreachable: " + e.getMessage());
-      return false;
-    }
-  }
-
-  /**
-   * Sends a reservation request to the C# Gateway to trigger confirmation and reminder timer.
-   */
-  public static boolean reserve(String email, String spotId, int hours) {
-    try {
-      String json = String.format(
-          "{\"email\":\"%s\",\"parkingSpot\":\"%s\",\"hours\":%d}",
-          escape(email), escape(spotId), hours
-      );
-
-      HttpRequest request = HttpRequest.newBuilder()
-          .uri(URI.create(GATEWAY_URL + "/api/driver/reserve"))
-          .header("Content-Type", "application/json")
-          .POST(HttpRequest.BodyPublishers.ofString(json))
-          .timeout(Duration.ofSeconds(3))
-          .build();
-
-      HttpResponse<String> response = client.send(
-          request,
-          HttpResponse.BodyHandlers.ofString()
-      );
-
-      return response.statusCode() >= 200 && response.statusCode() < 300;
-    } catch (Exception e) {
-      System.out.println("[ApiClient] Gateway offline or unreachable: " + e.getMessage());
-      return false;
-    }
-  }
-
-  /**
-   * Sends a cancellation request to the C# Gateway to trigger cancellation notification.
-   */
-  public static boolean cancelReservation(String email, String spotId) {
-    try {
-      String url = String.format(
-          "%s/api/driver/cancel?email=%s&parkingSpot=%s",
-          GATEWAY_URL, encodeQuery(email), encodeQuery(spotId)
-      );
-
-      HttpRequest request = HttpRequest.newBuilder()
-          .uri(URI.create(url))
-          .DELETE()
-          .timeout(Duration.ofSeconds(3))
-          .build();
-
-      HttpResponse<String> response = client.send(
-          request,
-          HttpResponse.BodyHandlers.ofString()
-      );
-
-      return response.statusCode() >= 200 && response.statusCode() < 300;
-    } catch (Exception e) {
-      System.out.println("[ApiClient] Gateway offline or unreachable: " + e.getMessage());
-      return false;
-    }
-  }
-
-  /**
-   * Fetches active notifications from the C# Notification Service.
-   */
-  public static List<String> getNotifications(String email) {
-    List<String> result = new ArrayList<>();
-    if (email == null || email.isBlank()) {
-      return result;
-    }
-    try {
-      String url = GATEWAY_URL + "/api/Notifications?email=" + encodeQuery(email.trim());
-
-      HttpRequest request = HttpRequest.newBuilder()
-          .uri(URI.create(url))
-          .GET()
-          .timeout(Duration.ofSeconds(3))
-          .build();
-
-      HttpResponse<String> response = client.send(
-          request,
-          HttpResponse.BodyHandlers.ofString()
-      );
-
-      if (response.statusCode() == 200) {
-        String body = response.body();
-        int index = 0;
-        while ((index = body.indexOf("\"message\":\"", index)) != -1) {
-          int start = index + 11;
-          int end = body.indexOf("\"", start);
-          if (end != -1) {
-            result.add(body.substring(start, end));
-            index = end;
-          } else {
-            break;
-          }
+    /** Thrown when the server answers with an error; the message can be shown to the driver. */
+    public static class ApiException extends RuntimeException {
+        public ApiException(String message) {
+            super(message);
         }
-      }
-    } catch (Exception e) {
-      System.out.println("[ApiClient] Gateway offline, cannot fetch notifications: " + e.getMessage());
     }
-    return result;
-  }
 
-  private static String encodeQuery(String input) {
-    if (input == null) return "";
-    return URLEncoder.encode(input, StandardCharsets.UTF_8);
-  }
+    // ------------------------------------------------------------ use case 3: login and register
 
-  private static String escape(String input) {
-    if (input == null) return "";
-    return input.replace("\"", "\\\"");
-  }
+    public static ApiModels.DriverProfile login(String email, String password) {
+        return post("/login", Map.of("email", email, "password", password), ApiModels.DriverProfile.class);
+    }
+
+    public static ApiModels.DriverProfile register(String firstName, String lastName, String email,
+                                                   String password, String licensePlate) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("email", email);
+        body.put("password", password);
+        body.put("firstName", firstName);
+        body.put("lastName", lastName);
+        body.put("licensePlate", licensePlate);
+        body.put("countryCode", "DK");
+        return post("/register", body, ApiModels.DriverProfile.class);
+    }
+
+    // ------------------------------------------------------------ use case 1: search parking
+
+    public static List<ApiModels.Facility> getNearbyFacilities(double latitude, double longitude) {
+        return get("/facilities?lat=" + latitude + "&lng=" + longitude,
+                new TypeReference<List<ApiModels.Facility>>() {});
+    }
+
+    /** status is optional, e.g. "AVAILABLE"; null returns all spots of the facility. */
+    public static List<ApiModels.Spot> getSpots(UUID facilityId, String status) {
+        String query = status == null ? "" : "?status=" + status;
+        return get("/facilities/" + facilityId + "/spots" + query,
+                new TypeReference<List<ApiModels.Spot>>() {});
+    }
+
+    // ------------------------------------------------------------ use cases 2 and 6: reserve and cancel
+
+    public static ApiModels.Reservation reserve(UUID driverId, UUID spotId, UUID vehicleId,
+                                                OffsetDateTime startTime, int hours) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("driverId", driverId);
+        body.put("spotId", spotId);
+        body.put("vehicleId", vehicleId);
+        body.put("startTime", startTime);
+        body.put("durationHours", hours);
+        return post("/reservations", body, ApiModels.Reservation.class);
+    }
+
+    public static List<ApiModels.Reservation> getReservations(UUID driverId) {
+        return get("/" + driverId + "/reservations",
+                new TypeReference<List<ApiModels.Reservation>>() {});
+    }
+
+    public static ApiModels.Reservation cancelReservation(UUID reservationId) {
+        return send(HttpRequest.newBuilder(uri("/reservations/" + reservationId + "/cancel"))
+                .PUT(HttpRequest.BodyPublishers.noBody()), JSON.constructType(ApiModels.Reservation.class));
+    }
+
+    // ------------------------------------------------------------ use case 4: pay
+
+    public static ApiModels.Payment pay(UUID reservationId, String paymentMethod, String cardNumber) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("reservationId", reservationId);
+        body.put("paymentMethod", paymentMethod);
+        body.put("cardNumber", cardNumber);
+        return post("/payments", body, ApiModels.Payment.class);
+    }
+
+    // ------------------------------------------------------------ use case 5: notifications
+
+    public static List<ApiModels.Notification> getNotifications(UUID driverId) {
+        return get("/" + driverId + "/notifications",
+                new TypeReference<List<ApiModels.Notification>>() {});
+    }
+
+    // ------------------------------------------------------------ HTTP helpers
+
+    private static <T> T get(String path, TypeReference<T> type) {
+        return send(HttpRequest.newBuilder(uri(path)).GET(), JSON.getTypeFactory().constructType(type));
+    }
+
+    private static <T> T post(String path, Object body, Class<T> type) {
+        return send(HttpRequest.newBuilder(uri(path))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(toJson(body))), JSON.constructType(type));
+    }
+
+    private static <T> T send(HttpRequest.Builder builder, JavaType type) {
+        try {
+            HttpResponse<String> response = CLIENT.send(
+                    builder.timeout(Duration.ofSeconds(10)).build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                return JSON.readValue(response.body(), type);
+            }
+            throw new ApiException(errorMessage(response));
+        } catch (ApiException e) {
+            throw e;
+        } catch (ConnectException | HttpTimeoutException e) {
+            throw new ApiException("Cannot reach the API Gateway. Please make sure it is running.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApiException("The request was interrupted.");
+        } catch (Exception e) {
+            throw new ApiException("Unexpected error: " + e.getMessage());
+        }
+    }
+
+    /** The backends send errors as JSON with a "message" field (passed on by the gateway). */
+    private static String errorMessage(HttpResponse<String> response) {
+        try {
+            JsonNode node = JSON.readTree(response.body());
+            if (node != null && node.hasNonNull("message") && !node.get("message").asText().isBlank()) {
+                return node.get("message").asText();
+            }
+        } catch (Exception ignored) {
+            // not JSON - fall through
+        }
+        return "Server error (HTTP " + response.statusCode() + ")";
+    }
+
+    private static URI uri(String path) {
+        return URI.create(SERVER_URL + path);
+    }
+
+    private static String toJson(Object body) {
+        try {
+            return JSON.writeValueAsString(body);
+        } catch (Exception e) {
+            throw new ApiException("Could not prepare the request: " + e.getMessage());
+        }
+    }
 }

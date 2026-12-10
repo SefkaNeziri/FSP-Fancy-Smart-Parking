@@ -1,201 +1,105 @@
 namespace ApiGateway.Controllers;
 
 using System.Globalization;
-using System.Net.Http.Json;
-using ApiGateway.DTOs;
+using System.Text.Json;
 using ApiGateway.Services;
 using Microsoft.AspNetCore.Mvc;
 
+/// <summary>
+/// Entry point for the driver desktop app. Every route is forwarded to the Java driver-service,
+/// which stores the data in the database. Errors (e.g. 409 "Spot is not available") are passed on.
+/// </summary>
 [ApiController]
 [Route("api/driver")]
-public class DriverGatewayController : ControllerBase
+public class DriverGatewayController(BackendClient backend) : ControllerBase
 {
-    private const string DriverServiceUrl = "http://localhost:9091";
+    private string Driver => backend.DriverService;
 
-    private readonly HttpClient httpClient;
-    private readonly INotificationService notificationService;
+    // ---------------------------------------------------------------- use case 3: account
 
-    public DriverGatewayController(HttpClient httpClient, INotificationService notificationService)
-    {
-        this.httpClient = httpClient;
-        this.notificationService = notificationService;
-    }
-
-    // Use Case 1: Search nearby parking facilities from Java driver-service
-    [HttpGet("facilities")]
-    public async Task<ActionResult<IEnumerable<FacilityDto>>> FindNearbyFacilities(
-        [FromQuery] double lat,
-        [FromQuery] double lng)
-    {
-        try
-        {
-            string latStr = lat.ToString(CultureInfo.InvariantCulture);
-            string lngStr = lng.ToString(CultureInfo.InvariantCulture);
-            string url = $"{DriverServiceUrl}/api/facilities?lat={latStr}&lng={lngStr}";
-
-            List<FacilityDto>? facilities = await httpClient.GetFromJsonAsync<List<FacilityDto>>(url);
-            return Ok(facilities);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
-    }
-
-    // Use Case 1: Get single parking facility details from Java driver-service
-    [HttpGet("facilities/{id:guid}")]
-    public async Task<ActionResult<FacilityDto>> GetFacility([FromRoute] Guid id)
-    {
-        try
-        {
-            string url = $"{DriverServiceUrl}/api/facilities/{id}";
-            FacilityDto? facility = await httpClient.GetFromJsonAsync<FacilityDto>(url);
-            return Ok(facility);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
-    }
-
-    // Use Case 1: Get spots for a facility from Java driver-service
-    [HttpGet("facilities/{id:guid}/spots")]
-    public async Task<ActionResult<IEnumerable<ParkingSpotDto>>> GetFacilitySpots(
-        [FromRoute] Guid id,
-        [FromQuery] string? status = null)
-    {
-        try
-        {
-            string url = $"{DriverServiceUrl}/api/facilities/{id}/spots";
-            if (!string.IsNullOrWhiteSpace(status))
-            {
-                url += $"?status={status}";
-            }
-
-            List<ParkingSpotDto>? spots = await httpClient.GetFromJsonAsync<List<ParkingSpotDto>>(url);
-            return Ok(spots);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
-    }
-
-    [HttpPost("register")]
-    public async Task<ActionResult<DriverRegistrationDto>> RegisterDriver([FromBody] DriverRegistrationDto request)
-    {
-        try
-        {
-            try
-            {
-                string displayName = !string.IsNullOrWhiteSpace(request.FullName) ? request.FullName : request.UserName;
-                var names = displayName.Split(' ', 2);
-                string firstName = names.Length > 0 ? names[0] : "Driver";
-                string lastName = names.Length > 1 ? names[1] : "User";
-
-                var javaPayload = new
-                {
-                    email = request.Email,
-                    password = request.Password,
-                    firstName = firstName,
-                    lastName = lastName,
-                    phoneNumber = "+4500000000",
-                    licensePlate = !string.IsNullOrWhiteSpace(request.LicensePlate) ? request.LicensePlate : "AB12345",
-                    brand = "Standard",
-                    model = "Car"
-                };
-
-                HttpResponseMessage response = await httpClient.PostAsJsonAsync(
-                    $"{DriverServiceUrl}/api/drivers/register", javaPayload);
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    string errorBody = await response.Content.ReadAsStringAsync();
-                    return StatusCode((int)response.StatusCode,
-                        string.IsNullOrWhiteSpace(errorBody) ? "Registration failed." : errorBody);
-                }
-            }
-            catch (Exception ex)
-            {
-                // Non-blocking: Java driver-service may be offline during standalone testing
-                Console.WriteLine($"[DriverGateway] Note: Java driver-service register forward: {ex.Message}");
-            }
-
-            return Ok(request);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
-    }
-
-    // Use Case 3: Login - verify credentials against Java driver-service database
+    // Login: drivers and staff may use the driver app (checked by the driver-service)
     [HttpPost("login")]
-    public async Task<ActionResult> LoginDriver([FromBody] LoginDto request)
+    public Task<IActionResult> Login([FromBody] JsonElement body) =>
+        backend.ForwardAsync(HttpMethod.Post, $"{Driver}/api/login", body);
+
+    // Register: {email, password, firstName, lastName, phoneNumber, licensePlate, countryCode, brand, model}
+    [HttpPost("register")]
+    public Task<IActionResult> Register([FromBody] JsonElement body) =>
+        backend.ForwardAsync(HttpMethod.Post, $"{Driver}/api/drivers/register", body);
+
+    [HttpGet("{driverId:guid}")]
+    public Task<IActionResult> GetProfile(Guid driverId) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/drivers/{driverId}");
+
+    [HttpGet("{driverId:guid}/vehicles")]
+    public Task<IActionResult> GetVehicles(Guid driverId) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/drivers/{driverId}/vehicles");
+
+    [HttpPost("{driverId:guid}/vehicles")]
+    public Task<IActionResult> AddVehicle(Guid driverId, [FromBody] JsonElement body) =>
+        backend.ForwardAsync(HttpMethod.Post, $"{Driver}/api/drivers/{driverId}/vehicles", body);
+
+    // ---------------------------------------------------------------- use case 1: search parking
+
+    [HttpGet("facilities")]
+    public Task<IActionResult> FindNearbyFacilities([FromQuery] double lat, [FromQuery] double lng)
     {
-        try
-        {
-            var javaPayload = new { email = request.Email, password = request.Password };
-
-            HttpResponseMessage response = await httpClient.PostAsJsonAsync(
-                $"{DriverServiceUrl}/api/login", javaPayload);
-
-            if (response.IsSuccessStatusCode)
-            {
-                string body = await response.Content.ReadAsStringAsync();
-                return Content(body, "application/json");
-            }
-
-            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-            {
-                return Unauthorized("Wrong email or password.");
-            }
-
-            string errorBody = await response.Content.ReadAsStringAsync();
-            return StatusCode((int)response.StatusCode,
-                string.IsNullOrWhiteSpace(errorBody) ? "Login failed." : errorBody);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine($"[DriverGateway] Login forward error: {e.Message}");
-            return StatusCode(503, "Could not connect to driver database. Please try again.");
-        }
+        string latitude = lat.ToString(CultureInfo.InvariantCulture);
+        string longitude = lng.ToString(CultureInfo.InvariantCulture);
+        return backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/facilities?lat={latitude}&lng={longitude}");
     }
 
-    [HttpPost("reserve")]
-    public ActionResult<ReservationDto> ReserveParking([FromBody] ReservationDto request)
-    {
-        try
-        {
-            // TODO: Forward reservation to Java Driver Backend via gRPC/REST when ready
-            notificationService.SendReservationConfirmation(request.Email, request.ParkingSpot, request.Hours);
+    [HttpGet("facilities/{id:guid}")]
+    public Task<IActionResult> GetFacility(Guid id) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/facilities/{id}");
 
-            return Ok(request);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
+    [HttpGet("facilities/{id:guid}/spots")]
+    public Task<IActionResult> GetFacilitySpots(Guid id, [FromQuery] string? status = null)
+    {
+        string query = string.IsNullOrWhiteSpace(status) ? "" : $"?status={Uri.EscapeDataString(status)}";
+        return backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/facilities/{id}/spots{query}");
     }
 
-    [HttpDelete("cancel")]
-    public ActionResult CancelReservation([FromQuery] string email, [FromQuery] string parkingSpot)
-    {
-        try
-        {
-            // TODO: Forward cancel request to Java Driver Backend when ready
-            notificationService.SendCancellationNotification(email, parkingSpot);
-            return NoContent();
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e);
-            return StatusCode(500, e.Message);
-        }
-    }
+    // ---------------------------------------------------------------- use cases 2, 5, 6: reservations
+
+    // {driverId, spotId, vehicleId, startTime, durationHours}
+    [HttpPost("reservations")]
+    public Task<IActionResult> Reserve([FromBody] JsonElement body) =>
+        backend.ForwardAsync(HttpMethod.Post, $"{Driver}/api/reservations", body);
+
+    [HttpGet("{driverId:guid}/reservations")]
+    public Task<IActionResult> GetReservations(Guid driverId) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/drivers/{driverId}/reservations");
+
+    [HttpGet("reservations/{id:guid}")]
+    public Task<IActionResult> GetReservation(Guid id) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/reservations/{id}");
+
+    [HttpPut("reservations/{id:guid}/cancel")]
+    public Task<IActionResult> CancelReservation(Guid id) =>
+        backend.ForwardAsync(HttpMethod.Put, $"{Driver}/api/reservations/{id}/cancel");
+
+    [HttpGet("reservations/{id:guid}/time-left")]
+    public Task<IActionResult> GetTimeLeft(Guid id) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/reservations/{id}/time-left");
+
+    // Notifications (reservation confirmed, time running out, cancelled) are created by the driver-service
+    [HttpGet("{driverId:guid}/notifications")]
+    public Task<IActionResult> GetNotifications(Guid driverId) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/drivers/{driverId}/notifications");
+
+    // ---------------------------------------------------------------- use case 4: payment
+
+    [HttpGet("payments/methods")]
+    public Task<IActionResult> GetPaymentMethods() =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/payments/methods");
+
+    // {reservationId, paymentMethod, cardNumber}
+    [HttpPost("payments")]
+    public Task<IActionResult> Pay([FromBody] JsonElement body) =>
+        backend.ForwardAsync(HttpMethod.Post, $"{Driver}/api/payments", body);
+
+    [HttpGet("payments/{id:guid}/receipt")]
+    public Task<IActionResult> GetReceipt(Guid id) =>
+        backend.ForwardAsync(HttpMethod.Get, $"{Driver}/api/payments/{id}/receipt");
 }
