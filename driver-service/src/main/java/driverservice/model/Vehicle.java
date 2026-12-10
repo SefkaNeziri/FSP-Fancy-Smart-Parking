@@ -1,35 +1,29 @@
 package driverservice.model;
 
-import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * Table: vehicles  (a car that belongs to a driver)
+ * Data from the table: vehicles  (a car that belongs to a driver)
+ * Plain Java object - it is read and saved through the C# Data Service (gRPC),
+ * not directly in the database.
  */
-@Entity
-@Table(name = "vehicles")
 public class Vehicle {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "driver_id")
     private UUID driverId;
 
-    @Column(name = "license_plate")
     private String licensePlate;
+
+    private String countryCode;
 
     private String brand;
 
     private String model;
 
-    @Column(name = "is_default")
     private Boolean isDefault = false;
 
-    @Column(name = "created_at")
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     public Vehicle() {
@@ -43,6 +37,9 @@ public class Vehicle {
 
     public String getLicensePlate() { return licensePlate; }
     public void setLicensePlate(String licensePlate) { this.licensePlate = licensePlate; }
+
+    public String getCountryCode() { return countryCode; }
+    public void setCountryCode(String countryCode) { this.countryCode = countryCode; }
 
     public String getBrand() { return brand; }
     public void setBrand(String brand) { this.brand = brand; }

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Data tier of Fancy Smart Parking: gRPC server that owns all access to PostgreSQL. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>fsp-data-service</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" Version="2.62.0" />
+    <PackageReference Include="Npgsql" Version="8.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The contract is shared with the Java application server and the Admin backend. -->
+    <Protobuf Include="..\proto\parking_data.proto" GrpcServices="Server" ProtoRoot="..\proto" Link="Protos\parking_data.proto" />
+  </ItemGroup>
+
+</Project>

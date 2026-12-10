@@ -57,7 +57,7 @@
         </HBox>
 
         <Label fx:id="priceLabel"
-               text="Estimated price: €0.00"
+               text="Estimated price: 0.00 DKK"
                styleClass="price-label"/>
 
         <Button text="Reserve Parking"
@@ -74,7 +74,7 @@
                 onAction="#handleBack"
                 styleClass="secondary-button"/>
 
-        <Label text="Demo parking data - not live availability"
+        <Label text="Live availability from the parking server"
                styleClass="demo-label"/>
     </children>
 </VBox>

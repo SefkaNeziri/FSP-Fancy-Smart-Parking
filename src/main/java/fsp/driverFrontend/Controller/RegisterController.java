@@ -1,7 +1,8 @@
 
 package fsp.driverFrontend.Controller;
 
-import fsp.driverFrontend.DemoData;
+import fsp.driverFrontend.ApiClient;
+import fsp.driverFrontend.Session;
 import fsp.driverFrontend.Navigator;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -18,6 +19,9 @@ public class RegisterController {
   private TextField emailField;
 
   @FXML
+  private TextField licensePlateField;
+
+  @FXML
   private PasswordField passwordField;
 
   @FXML
@@ -30,11 +34,12 @@ public class RegisterController {
     // Read the data entered by the user.
     String name = nameField.getText().trim();
     String email = emailField.getText().trim();
+    String licensePlate = licensePlateField.getText().trim().toUpperCase();
     String password = passwordField.getText();
     String confirmation = confirmPasswordField.getText();
 
     // Check that all fields are completed.
-    if (name.isEmpty() || email.isEmpty()
+    if (name.isEmpty() || email.isEmpty() || licensePlate.isEmpty()
         || password.isEmpty() || confirmation.isEmpty()) {
 
       showMessage(
@@ -74,19 +79,23 @@ public class RegisterController {
       return;
     }
 
-    // Send registration request to C# API Gateway / Backend
-    boolean registered = fsp.driverFrontend.ApiClient.register(name, email, password);
+    // "Anna Maria Nowak" -> first name "Anna", last name "Maria Nowak"
+    String[] names = name.split("\\s+", 2);
+    String firstName = names[0];
+    String lastName = names.length > 1 ? names[1] : "";
 
-    // Store current driver email for session
-    DemoData.currentDriverEmail = email;
-
-    String successMessage = registered
-        ? "Registration successful via C# Gateway! Welcome, " + name + "!"
-        : "Account created successfully. Welcome, " + name + "!";
+    // Send the registration to the Parking application server.
+    // The account and the first car are saved together; the driver is logged in automatically.
+    try {
+      Session.start(ApiClient.register(firstName, lastName, email, password, licensePlate));
+    } catch (ApiClient.ApiException e) {
+      showMessage(Alert.AlertType.WARNING, e.getMessage());
+      return;
+    }
 
     showMessage(
         Alert.AlertType.INFORMATION,
-        successMessage
+        "Account created successfully. Welcome, " + name + "!"
     );
 
     // Open Dashboard after successful registration

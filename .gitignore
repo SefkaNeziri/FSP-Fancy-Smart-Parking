@@ -1,2 +1,12 @@
+# Java / Maven
 target/
+
+# C# / .NET
+bin/
+obj/
+.vs/
+*.user
+
+# Local secrets
 src/main/resources/application.properties
+appsettings.Local.json

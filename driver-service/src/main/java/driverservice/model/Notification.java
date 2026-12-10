@@ -1,26 +1,20 @@
 package driverservice.model;
 
-import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * Table: notifications  (messages for the driver, use case 5)
+ * Data from the table: notifications  (messages for the driver, use case 5)
  * type: PostgreSQL enum
+ * Plain Java object - it is read and saved through the C# Data Service (gRPC),
+ * not directly in the database.
  */
-@Entity
-@Table(name = "notifications")
 public class Notification {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "driver_id")
     private UUID driverId;
 
-    @Column(name = "reservation_id")
     private UUID reservationId;
 
     private String title;
@@ -29,10 +23,8 @@ public class Notification {
 
     private String type;
 
-    @Column(name = "is_read")
     private Boolean isRead = false;
 
-    @Column(name = "created_at")
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     public Notification() {

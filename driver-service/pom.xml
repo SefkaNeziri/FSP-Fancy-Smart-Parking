@@ -13,33 +13,52 @@
     <artifactId>driver-service</artifactId>
     <version>1.0</version>
     <name>driver-service</name>
-    <description>Driver App backend (parking system)</description>
+    <description>Parking application server (application tier): REST for the driver and staff apps, gRPC client of the Data Service</description>
 
     <properties>
         <java.version>25</java.version>
+        <fsp.grpc.version>1.68.1</fsp.grpc.version>
+        <fsp.protobuf.version>3.25.5</fsp.protobuf.version>
     </properties>
 
     <dependencies>
-        <!-- REST controllers (lecture: Web Services / REST) -->
+        <!-- REST controllers for the client apps (lecture: Web Services / REST) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
-        <!-- Spring Data JPA (lecture: Spring Data JPA) -->
+        <!-- gRPC client for the C# Data Service (lecture: gRPC). No database driver here:
+             in the 3-tier architecture only the Data Service talks to PostgreSQL. -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jpa</artifactId>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-netty-shaded</artifactId>
+            <version>${fsp.grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-protobuf</artifactId>
+            <version>${fsp.grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-stub</artifactId>
+            <version>${fsp.grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>${fsp.protobuf.version}</version>
+        </dependency>
+        <!-- Needed by the generated gRPC code on Java 9+ -->
+        <dependency>
+            <groupId>org.apache.tomcat</groupId>
+            <artifactId>annotations-api</artifactId>
+            <version>6.0.53</version>
+            <scope>provided</scope>
         </dependency>
 
-        <!-- PostgreSQL driver (Supabase) -->
-        <dependency>
-            <groupId>org.postgresql</groupId>
-            <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-
-        <!-- BCrypt password hashing (matches parkingApplication staff service) -->
+        <!-- BCrypt password hashing -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
@@ -60,10 +79,39 @@
     </dependencies>
 
     <build>
+        <extensions>
+            <!-- Detects the operating system, so the right protoc compiler is downloaded -->
+            <extension>
+                <groupId>kr.motd.maven</groupId>
+                <artifactId>os-maven-plugin</artifactId>
+                <version>1.7.1</version>
+            </extension>
+        </extensions>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+
+            <!-- Generates Java classes from the shared contract ../proto/parking_data.proto -->
+            <plugin>
+                <groupId>org.xolstice.maven.plugins</groupId>
+                <artifactId>protobuf-maven-plugin</artifactId>
+                <version>0.6.1</version>
+                <configuration>
+                    <protoSourceRoot>${project.basedir}/../proto</protoSourceRoot>
+                    <protocArtifact>com.google.protobuf:protoc:${fsp.protobuf.version}:exe:${os.detected.classifier}</protocArtifact>
+                    <pluginId>grpc-java</pluginId>
+                    <pluginArtifact>io.grpc:protoc-gen-grpc-java:${fsp.grpc.version}:exe:${os.detected.classifier}</pluginArtifact>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>compile</goal>
+                            <goal>compile-custom</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

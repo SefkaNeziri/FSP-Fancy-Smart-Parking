@@ -1,0 +1,277 @@
+// Contract between the application tier (Java Parking application server, C# Admin backend)
+// and the data tier (C# Data Service). The Data Service is the only component that talks
+// to PostgreSQL. Every other component reads and writes data through these gRPC services.
+//
+// Conventions:
+//  - ids (UUID) are sent as strings, an empty string means "no value" (null)
+//  - money is sent as a decimal string, e.g. "12.50", so no precision is lost
+//  - enum columns (status, role, type) are sent as their database text, e.g. "AVAILABLE"
+//  - "not found" is reported with the gRPC status NOT_FOUND
+//  - business conflicts (spot already taken, email already used) use FAILED_PRECONDITION
+//    or ALREADY_EXISTS
+
+syntax = "proto3";
+
+package fsp.data;
+
+option csharp_namespace = "Fsp.Data.Grpc";
+option java_package = "driverservice.grpc";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+
+// ---------------------------------------------------------------- shared messages
+
+message IdRequest {
+  string id = 1;
+}
+
+message UserMessage {
+  string id = 1;
+  string email = 2;
+  string password_hash = 3;
+  string first_name = 4;
+  string last_name = 5;
+  string phone_number = 6;
+  string role = 7;                 // DRIVER / STAFF / ADMIN
+  bool is_active = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message VehicleMessage {
+  string id = 1;
+  string driver_id = 2;
+  string license_plate = 3;
+  string country_code = 4;
+  string brand = 5;
+  string model = 6;
+  bool is_default = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message FacilityMessage {
+  string id = 1;
+  string name = 2;
+  string address = 3;
+  double latitude = 4;
+  double longitude = 5;
+  string hourly_rate = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message SpotMessage {
+  string id = 1;
+  string facility_id = 2;
+  string spot_number = 3;
+  string current_status = 4;       // AVAILABLE / RESERVED / OCCUPIED / UNAVAILABLE
+  bool is_accessible = 5;
+  string facility_name = 6;        // filled when reading, ignored when writing
+}
+
+message ReservationMessage {
+  string id = 1;
+  string driver_id = 2;
+  string spot_id = 3;
+  string vehicle_id = 4;
+  google.protobuf.Timestamp start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+  string total_price = 7;
+  string status = 8;               // PENDING_PAYMENT / CONFIRMED / ACTIVE / COMPLETED / CANCELLED
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message PaymentMessage {
+  string id = 1;
+  string reservation_id = 2;
+  string amount = 3;
+  string payment_method = 4;
+  string payment_status = 5;       // PENDING / COMPLETED / FAILED / REFUNDED
+  string transaction_id = 6;
+  google.protobuf.Timestamp paid_at = 7;   // not set when the payment was not completed
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message NotificationMessage {
+  string id = 1;
+  string driver_id = 2;
+  string reservation_id = 3;
+  string title = 4;
+  string message = 5;
+  string type = 6;                 // RESERVATION_CONFIRMATION / EXPIRATION_WARNING / CANCELLATION
+  bool is_read = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message IllegalParkingReportMessage {
+  string id = 1;
+  string spot_id = 2;
+  string vehicle_id = 3;           // empty when the car is not registered in the system
+  string country_code = 4;
+  string license_plate = 5;
+  string note = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message CountReply {
+  int64 count = 1;
+}
+
+message ExistsReply {
+  bool exists = 1;
+}
+
+// ---------------------------------------------------------------- users
+
+service UserData {
+  rpc GetUserById (IdRequest) returns (UserMessage);
+  rpc GetUserByEmail (EmailRequest) returns (UserMessage);
+  rpc ExistsByEmail (EmailRequest) returns (ExistsReply);
+  rpc ListUsers (google.protobuf.Empty) returns (UserList);
+  rpc SetUserActive (SetUserActiveRequest) returns (UserMessage);
+  // Creates the user and the first vehicle in one database transaction.
+  rpc RegisterDriver (RegisterDriverRequest) returns (UserMessage);
+}
+
+message EmailRequest {
+  string email = 1;
+}
+
+message UserList {
+  repeated UserMessage users = 1;
+}
+
+message SetUserActiveRequest {
+  string id = 1;
+  bool is_active = 2;
+}
+
+message RegisterDriverRequest {
+  UserMessage user = 1;
+  VehicleMessage vehicle = 2;
+}
+
+// ---------------------------------------------------------------- vehicles
+
+service VehicleData {
+  rpc GetVehicleById (IdRequest) returns (VehicleMessage);
+  rpc ListVehiclesByDriver (IdRequest) returns (VehicleList);
+  rpc CreateVehicle (VehicleMessage) returns (VehicleMessage);
+  rpc FindVehicleByPlate (PlateRequest) returns (VehicleMessage);
+}
+
+message VehicleList {
+  repeated VehicleMessage vehicles = 1;
+}
+
+message PlateRequest {
+  string country_code = 1;
+  string license_plate = 2;
+}
+
+// ---------------------------------------------------------------- facilities
+
+service FacilityData {
+  rpc ListFacilities (google.protobuf.Empty) returns (FacilityList);
+  rpc GetFacilityById (IdRequest) returns (FacilityMessage);
+  rpc CreateFacility (FacilityMessage) returns (FacilityMessage);
+  rpc UpdateFacility (FacilityMessage) returns (FacilityMessage);
+}
+
+message FacilityList {
+  repeated FacilityMessage facilities = 1;
+}
+
+// ---------------------------------------------------------------- parking spots
+
+service SpotData {
+  rpc GetSpotById (IdRequest) returns (SpotMessage);
+  rpc FindSpotByNumber (SpotNumberRequest) returns (SpotMessage);
+  rpc ListSpots (ListSpotsRequest) returns (SpotList);
+  rpc CountSpots (ListSpotsRequest) returns (CountReply);
+  rpc CreateSpot (SpotMessage) returns (SpotMessage);
+  rpc UpdateSpot (SpotMessage) returns (SpotMessage);
+  rpc DeleteSpot (IdRequest) returns (google.protobuf.Empty);
+}
+
+message SpotNumberRequest {
+  string spot_number = 1;
+}
+
+// facility_id and status are optional filters (empty string = no filter)
+message ListSpotsRequest {
+  string facility_id = 1;
+  string status = 2;
+}
+
+message SpotList {
+  repeated SpotMessage spots = 1;
+}
+
+// ---------------------------------------------------------------- reservations
+
+service ReservationData {
+  rpc GetReservationById (IdRequest) returns (ReservationMessage);
+  // driver_id and statuses are optional filters
+  rpc ListReservations (ListReservationsRequest) returns (ReservationList);
+  // The CONFIRMED reservation that covers the current time on this spot (NOT_FOUND if none).
+  rpc FindActiveReservationForSpot (IdRequest) returns (ReservationMessage);
+  // Locks the spot (AVAILABLE -> RESERVED) and creates the reservation in one transaction.
+  // Returns FAILED_PRECONDITION if the spot is not available any more (prevents double booking).
+  rpc CreateReservation (ReservationMessage) returns (ReservationMessage);
+  // Cancels the reservation, frees the spot and refunds completed payments in one transaction.
+  rpc CancelReservation (IdRequest) returns (CancelReservationReply);
+}
+
+message ListReservationsRequest {
+  string driver_id = 1;
+  repeated string statuses = 2;
+}
+
+message ReservationList {
+  repeated ReservationMessage reservations = 1;
+}
+
+message CancelReservationReply {
+  ReservationMessage reservation = 1;
+  bool refunded = 2;
+}
+
+// ---------------------------------------------------------------- payments
+
+service PaymentData {
+  rpc GetPaymentById (IdRequest) returns (PaymentMessage);
+  rpc ListPaymentsByReservation (IdRequest) returns (PaymentList);
+  // Saves the payment. When payment_status is COMPLETED, the reservation is marked CONFIRMED
+  // in the same transaction (FAILED_PRECONDITION if it is no longer waiting for payment).
+  rpc RecordPayment (PaymentMessage) returns (PaymentMessage);
+}
+
+message PaymentList {
+  repeated PaymentMessage payments = 1;
+}
+
+// ---------------------------------------------------------------- notifications
+
+service NotificationData {
+  rpc CreateNotification (NotificationMessage) returns (NotificationMessage);
+  rpc ListNotificationsByDriver (IdRequest) returns (NotificationList);
+  rpc ExistsNotification (ExistsNotificationRequest) returns (ExistsReply);
+}
+
+message NotificationList {
+  repeated NotificationMessage notifications = 1;
+}
+
+message ExistsNotificationRequest {
+  string reservation_id = 1;
+  string type = 2;
+}
+
+// ---------------------------------------------------------------- illegal parking (staff)
+
+service IllegalParkingData {
+  // Saves the report and marks the spot OCCUPIED in one transaction.
+  rpc CreateReport (IllegalParkingReportMessage) returns (IllegalParkingReportMessage);
+}

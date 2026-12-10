@@ -1,20 +1,16 @@
 package driverservice.model;
 
-import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * Table: parking_facilities  (a parking lot / garage)
+ * Data from the table: parking_facilities  (a parking lot / garage)
+ * Plain Java object - it is read and saved through the C# Data Service (gRPC),
+ * not directly in the database.
  */
-@Entity
-@Table(name = "parking_facilities")
 public class ParkingFacility {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     private String name;
@@ -25,10 +21,8 @@ public class ParkingFacility {
 
     private Double longitude;
 
-    @Column(name = "hourly_rate")
     private BigDecimal hourlyRate;
 
-    @Column(name = "created_at")
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     public ParkingFacility() {

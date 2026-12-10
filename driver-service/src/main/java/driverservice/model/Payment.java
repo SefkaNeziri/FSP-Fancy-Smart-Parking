@@ -1,41 +1,31 @@
 package driverservice.model;
 
-import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * Table: payments  (also works as the receipt of a reservation)
+ * Data from the table: payments  (also works as the receipt of a reservation)
  * paymentStatus: PostgreSQL enum payment_status
+ * Plain Java object - it is read and saved through the C# Data Service (gRPC),
+ * not directly in the database.
  */
-@Entity
-@Table(name = "payments")
 public class Payment {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "reservation_id")
     private UUID reservationId;
 
     private BigDecimal amount;
 
-    @Column(name = "payment_method")
     private String paymentMethod;
 
-    @Column(name = "payment_status")
     private String paymentStatus = "PENDING";
 
-    @Column(name = "transaction_id")
     private String transactionId;
 
-    @Column(name = "paid_at")
     private OffsetDateTime paidAt;
 
-    @Column(name = "created_at")
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     public Payment() {

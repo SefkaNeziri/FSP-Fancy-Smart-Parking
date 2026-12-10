@@ -67,13 +67,10 @@ public class PaymentService {
         payment.setPaymentStatus("COMPLETED");
         payment.setTransactionId("TX-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         payment.setPaidAt(OffsetDateTime.now());
-        payment = paymentRepository.save(payment);
 
-        // mark reservation as paid
-        reservation.setStatus("CONFIRMED");
-        reservationService.save(reservation);
-
-        return payment;
+        // save the payment AND mark the reservation as paid (CONFIRMED) in one transaction
+        // in the Data Service, so a reservation can never be paid twice
+        return paymentRepository.save(payment);
     }
 
     public ReceiptResponse getReceipt(UUID paymentId) {

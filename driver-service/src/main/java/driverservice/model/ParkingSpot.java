@@ -1,29 +1,24 @@
 package driverservice.model;
 
-import jakarta.persistence.*;
-
 import java.util.UUID;
 
 /**
- * Table: parking_spots  (one place inside a facility)
+ * Data from the table: parking_spots  (one place inside a facility)
  * currentStatus: AVAILABLE / RESERVED / ... (PostgreSQL enum spot_status)
+ * Plain Java object - it is read and saved through the C# Data Service (gRPC),
+ * not directly in the database.
  */
-@Entity
-@Table(name = "parking_spots")
 public class ParkingSpot {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "facility_id")
     private UUID facilityId;
 
-    @Column(name = "spot_number")
     private String spotNumber;
 
-    @Column(name = "current_status")
     private String currentStatus = "AVAILABLE";
+
+    private boolean accessible;
 
     public ParkingSpot() {
     }
@@ -39,4 +34,7 @@ public class ParkingSpot {
 
     public String getCurrentStatus() { return currentStatus; }
     public void setCurrentStatus(String currentStatus) { this.currentStatus = currentStatus; }
+
+    public boolean isAccessible() { return accessible; }
+    public void setAccessible(boolean accessible) { this.accessible = accessible; }
 }

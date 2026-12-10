@@ -1,7 +1,7 @@
 
 package fsp.driverFrontend.Controller;
 
-import fsp.driverFrontend.DemoData;
+import fsp.driverFrontend.Session;
 import fsp.driverFrontend.Navigator;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -16,7 +16,7 @@ public class DashboardController {
   @FXML
   private void initialize() {
     welcomeLabel.setText(
-        "Welcome, " + DemoData.currentDriverEmail
+        "Welcome, " + Session.displayName()
     );
   }
 
@@ -43,7 +43,7 @@ public class DashboardController {
   // Logs out the user and returns to the Login screen.
   @FXML
   private void handleLogout(ActionEvent event) {
-    DemoData.logout();
+    Session.logout();
     Navigator.goTo(event, "login.fxml");
   }
 }
