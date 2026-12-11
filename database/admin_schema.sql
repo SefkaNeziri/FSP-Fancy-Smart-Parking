@@ -3,6 +3,10 @@
 -- automatically on start, so running this file by hand is optional:
 --   createdb fsp_admin
 --   psql -d fsp_admin -f database/admin_schema.sql
+-- On Supabase (one database only) the Admin backend simply uses its own schema "admin" in that database.
+
+CREATE SCHEMA IF NOT EXISTS admin;
+SET search_path TO admin;
 
 CREATE TABLE IF NOT EXISTS admin_accounts (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

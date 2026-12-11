@@ -91,8 +91,17 @@ dotnet run
 
 Needs the Java server (gRPC on port 9095, `ParkingServer:Address`) and the Admin database
 (`ConnectionStrings:AdminDb`, default `Host=localhost;Database=fsp_admin;Username=postgres;Password=postgres`).
-On a local PostgreSQL the database `fsp_admin`, its tables and the first admin account
-(`admin@fsp.dk / admin123`) are created automatically on start. `GET /api/admin/audit-log` shows the admin changes.
+On start the Admin backend creates everything itself: the schema `admin`, its tables
+(`admin_accounts`, `admin_audit_log`) and the first admin account (`admin@fsp.dk / admin123`).
+On a local PostgreSQL it also creates the database `fsp_admin`.
+
+**Supabase (one hosted database):** nothing to set up by hand. Point the Admin backend to the
+Supabase database and it keeps its data in its own schema `admin`, separate from the parking tables:
+
+```bash
+cd AdminBackend
+dotnet user-secrets set "ConnectionStrings:AdminDb" "Host=aws-1-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres;Username=<user>;Password=<password>;SSL Mode=Require"
+``` `GET /api/admin/audit-log` shows the admin changes.
 
 Swagger UI: http://localhost:5200/swagger
 

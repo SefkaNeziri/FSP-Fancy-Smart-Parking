@@ -21,9 +21,13 @@ builder.Services.AddGrpcClient<ParkingAdmin.ParkingAdminClient>(o => o.Address =
 // Admin database (own PostgreSQL database, not the Parking Facility Database).
 string adminDb = builder.Configuration.GetConnectionString("AdminDb")
     ?? "Host=localhost;Port=5432;Database=fsp_admin;Username=postgres;Password=postgres";
-builder.Services.AddSingleton(NpgsqlDataSource.Create(adminDb));
+// All admin tables are in one schema (default "admin"): a separate database locally (fsp_admin),
+// or just a separate schema when only one hosted database (e.g. Supabase) is available.
+string adminSchema = builder.Configuration["AdminDb:Schema"] ?? "admin";
+var adminDbBuilder = new NpgsqlConnectionStringBuilder(adminDb) { SearchPath = adminSchema };
+builder.Services.AddSingleton(NpgsqlDataSource.Create(adminDbBuilder.ConnectionString));
 builder.Services.AddSingleton(sp => new AdminDatabase(
-    sp.GetRequiredService<NpgsqlDataSource>(), adminDb, sp.GetRequiredService<ILogger<AdminDatabase>>()));
+    sp.GetRequiredService<NpgsqlDataSource>(), adminDb, adminSchema, sp.GetRequiredService<ILogger<AdminDatabase>>()));
 builder.Services.AddScoped<AdminAccountRepository>();
 builder.Services.AddScoped<AuditLogRepository>();
 

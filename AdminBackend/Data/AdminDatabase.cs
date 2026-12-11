@@ -9,10 +9,12 @@ namespace AdminBackend.Data;
 /// Parking data (users, facilities, spots) stays in the Parking Facility Database and is reached
 /// through the Parking application server over gRPC.
 /// </summary>
-public sealed class AdminDatabase(NpgsqlDataSource dataSource, string connectionString, ILogger<AdminDatabase> logger)
+public sealed class AdminDatabase(NpgsqlDataSource dataSource, string connectionString, string schema, ILogger<AdminDatabase> logger)
 {
     // Same tables as database/admin_schema.sql, created on start so a fresh database just works.
-    private const string Schema = """
+    // They live in their own schema (default "admin"), so the Admin database can also be a separate
+    // schema inside an existing hosted PostgreSQL (e.g. Supabase) without any manual setup.
+    private const string Tables = """
         CREATE TABLE IF NOT EXISTS admin_accounts (
             id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
             email         VARCHAR(255) NOT NULL UNIQUE,
@@ -40,10 +42,16 @@ public sealed class AdminDatabase(NpgsqlDataSource dataSource, string connection
         await CreateDatabaseIfMissingAsync();
 
         await using NpgsqlConnection conn = await OpenConnectionAsync();
-        await using (var create = new NpgsqlCommand(Schema, conn))
+        string safeSchema = schema.Replace("\"", "");
+        await using (var create = new NpgsqlCommand($"CREATE SCHEMA IF NOT EXISTS \"{safeSchema}\"", conn))
         {
             await create.ExecuteNonQueryAsync();
         }
+        await using (var create = new NpgsqlCommand(Tables, conn))
+        {
+            await create.ExecuteNonQueryAsync();
+        }
+        logger.LogInformation("Admin database: tables ready in schema {Schema}", safeSchema);
 
         await using var count = new NpgsqlCommand("SELECT COUNT(*) FROM admin_accounts", conn);
         if ((long)(await count.ExecuteScalarAsync())! == 0)
