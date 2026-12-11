@@ -53,16 +53,16 @@ Errors are JSON with a readable `message`, e.g. `{"status":409,"message":"Spot i
 
 ## Wenshi – admin website (`Adminstration-web`)
 
-The admin website now has its own backend: `AdminBackend/` (C#, port **5200**). It talks to the
+The admin website now has its own backend: `AdminBackend/` (C#, port **5266**). It talks to the
 Java Parking application server over gRPC (server-to-server, port 9095) and has its own Admin
 database (admin accounts + log of admin changes). The REST endpoints match the website's `AdminApi`
 and models exactly, so only the addresses change (plus the interactive render mode fix below):
 
 ```json
 "ApiBaseUrls": {
-  "Users": "http://localhost:5200/",
-  "Parking": "http://localhost:5200/",
-  "Prices": "http://localhost:5200/"
+  "Users": "http://localhost:5266/",
+  "Parking": "http://localhost:5266/",
+  "Prices": "http://localhost:5266/"
 }
 ```
 

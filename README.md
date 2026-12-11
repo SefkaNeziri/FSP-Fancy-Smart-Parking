@@ -6,7 +6,7 @@ Distributed parking system built as a **3-tier architecture** (as approved in th
  Presentation tier            Application tier                              Data tier
  ─────────────────            ────────────────                              ─────────
  Admin website (Blazor) ──REST─► Admin backend service ──SQL──► Admin database (PostgreSQL, fsp_admin)
-                                 (C#, ASP.NET Core, :5200)
+                                 (C#, ASP.NET Core, :5266)
                                         │ gRPC (proto/parking_admin.proto)
                                         ▼
  Driver desktop (JavaFX) ─┐
@@ -82,7 +82,7 @@ Swagger UI: http://localhost:9090/swagger-ui.html
 
 The same process also starts the gRPC server for the Admin backend on port **9095** (`admin.grpc.port`).
 
-### 4. Admin backend (C#, port 5200, REST)
+### 4. Admin backend (C#, port 5266, REST)
 
 ```bash
 cd AdminBackend
@@ -103,7 +103,7 @@ cd AdminBackend
 dotnet user-secrets set "ConnectionStrings:AdminDb" "Host=aws-1-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres;Username=<user>;Password=<password>;SSL Mode=Require"
 ``` `GET /api/admin/audit-log` shows the admin changes.
 
-Swagger UI: http://localhost:5200/swagger
+Swagger UI: http://localhost:5266/swagger
 
 ### 5. Clients
 
