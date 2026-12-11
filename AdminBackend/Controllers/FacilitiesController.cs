@@ -1,6 +1,7 @@
+using AdminBackend.Data;
 using AdminBackend.Dtos;
 using AdminBackend.Services;
-using Fsp.Data.Grpc;
+using Fsp.Admin.Grpc;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,12 +10,12 @@ namespace AdminBackend.Controllers;
 /// <summary>Parking facilities (needed before spots and prices can be added to them).</summary>
 [ApiController]
 [Route("api/facilities")]
-public class FacilitiesController(FacilityData.FacilityDataClient facilities) : ControllerBase
+public class FacilitiesController(ParkingAdmin.ParkingAdminClient parking, AuditLogRepository audit) : ControllerBase
 {
     [HttpGet]
     public async Task<IEnumerable<FacilityDto>> GetFacilities()
     {
-        FacilityList list = await facilities.ListFacilitiesAsync(new Empty());
+        AdminFacilityList list = await parking.ListFacilitiesAsync(new Empty());
         return list.Facilities.Select(ToDto);
     }
 
@@ -29,23 +30,20 @@ public class FacilitiesController(FacilityData.FacilityDataClient facilities) : 
         {
             return BadRequest(new { error = "Price cannot be negative" });
         }
-        if (await facilities.FindFacilityByNameAsync(facility.Name) is not null)
-        {
-            return Conflict(new { error = $"Facility '{facility.Name}' already exists" });
-        }
 
-        FacilityMessage created = await facilities.CreateFacilityAsync(new FacilityMessage
+        AdminFacility created = await parking.CreateFacilityAsync(new AdminFacility
         {
-            Name = facility.Name.Trim(),
-            Address = facility.Address.Trim(),
+            Name = facility.Name,
+            Address = facility.Address,
             Latitude = facility.Latitude,
             Longitude = facility.Longitude,
             HourlyRate = AdminMapping.Money(facility.PricePerHour)
         });
+        await audit.AddAsync("FACILITY_CREATED", $"{created.Name} ({created.HourlyRate} DKK/h)");
         return CreatedAtAction(nameof(GetFacilities), ToDto(created));
     }
 
-    private static FacilityDto ToDto(FacilityMessage f) => new()
+    private static FacilityDto ToDto(AdminFacility f) => new()
     {
         Id = Guid.Parse(f.Id),
         Name = f.Name,

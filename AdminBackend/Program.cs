@@ -1,23 +1,35 @@
+using AdminBackend.Data;
 using AdminBackend.Services;
-using Fsp.Data.Grpc;
+using Fsp.Admin.Grpc;
+using Npgsql;
 
-// Admin backend = application tier for the admin website (Blazor).
-// The website calls this REST API; this backend calls the Data Service over gRPC.
-// It has no database connection of its own.
+// Admin backend service (C#, ASP.NET Core) – see the architecture diagram:
+//   Admin website --REST--> Admin backend --gRPC--> Parking application server (Java)
+//                           Admin backend --SQL---> Admin database (PostgreSQL)
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddHttpContextAccessor();
 
-// gRPC clients for the Data Service (server-to-server communication).
-var dataServiceAddress = new Uri(builder.Configuration["DataService:Address"] ?? "http://localhost:5100");
-builder.Services.AddGrpcClient<UserData.UserDataClient>(o => o.Address = dataServiceAddress);
-builder.Services.AddGrpcClient<FacilityData.FacilityDataClient>(o => o.Address = dataServiceAddress);
-builder.Services.AddGrpcClient<SpotData.SpotDataClient>(o => o.Address = dataServiceAddress);
+// gRPC client of the Parking application server (server-to-server communication).
+var parkingServerAddress = new Uri(builder.Configuration["ParkingServer:Address"] ?? "http://localhost:9095");
+builder.Services.AddGrpcClient<ParkingAdmin.ParkingAdminClient>(o => o.Address = parkingServerAddress);
+
+// Admin database (own PostgreSQL database, not the Parking Facility Database).
+string adminDb = builder.Configuration.GetConnectionString("AdminDb")
+    ?? "Host=localhost;Port=5432;Database=fsp_admin;Username=postgres;Password=postgres";
+builder.Services.AddSingleton(NpgsqlDataSource.Create(adminDb));
+builder.Services.AddSingleton(sp => new AdminDatabase(
+    sp.GetRequiredService<NpgsqlDataSource>(), adminDb, sp.GetRequiredService<ILogger<AdminDatabase>>()));
+builder.Services.AddScoped<AdminAccountRepository>();
+builder.Services.AddScoped<AuditLogRepository>();
 
 var app = builder.Build();
+
+await app.Services.GetRequiredService<AdminDatabase>().InitializeAsync(app.Configuration);
 
 app.UseMiddleware<GrpcErrorMiddleware>();
 

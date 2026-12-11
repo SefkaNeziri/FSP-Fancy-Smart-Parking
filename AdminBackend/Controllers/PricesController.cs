@@ -1,6 +1,7 @@
+using AdminBackend.Data;
 using AdminBackend.Dtos;
 using AdminBackend.Services;
-using Fsp.Data.Grpc;
+using Fsp.Admin.Grpc;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,18 +9,18 @@ namespace AdminBackend.Controllers;
 
 /// <summary>
 /// Use case 11: manage parking prices.
-/// Every parking facility has one hourly price (parking_facilities.hourly_rate), always in DKK.
+/// Every parking facility has one hourly price, always in DKK.
 /// </summary>
 [ApiController]
 [Route("api/prices")]
-public class PricesController(FacilityData.FacilityDataClient facilities) : ControllerBase
+public class PricesController(ParkingAdmin.ParkingAdminClient parking, AuditLogRepository audit) : ControllerBase
 {
     private const string Currency = "DKK";
 
     [HttpGet]
     public async Task<IEnumerable<ParkingPriceDto>> GetPrices()
     {
-        FacilityList list = await facilities.ListFacilitiesAsync(new Empty());
+        AdminFacilityList list = await parking.ListFacilitiesAsync(new Empty());
         return list.Facilities.Select(ToDto);
     }
 
@@ -32,9 +33,12 @@ public class PricesController(FacilityData.FacilityDataClient facilities) : Cont
             return problem;
         }
 
-        FacilityMessage facility = await facilities.GetFacilityByNameAsync(price.FacilityName);
-        facility.HourlyRate = AdminMapping.Money(price.PricePerHour);
-        FacilityMessage saved = await facilities.UpdateFacilityAsync(facility);
+        AdminFacility saved = await parking.SetFacilityPriceAsync(new AdminSetPriceRequest
+        {
+            FacilityName = price.FacilityName,
+            HourlyRate = AdminMapping.Money(price.PricePerHour)
+        });
+        await audit.AddAsync("PRICE_CHANGED", $"{saved.Name}: {saved.HourlyRate} DKK/h");
         return CreatedAtAction(nameof(GetPrices), ToDto(saved));
     }
 
@@ -47,10 +51,13 @@ public class PricesController(FacilityData.FacilityDataClient facilities) : Cont
             return problem;
         }
 
-        FacilityMessage facility = await facilities.GetFacilityByIdAsync(new IdRequest { Id = id.ToString() });
-        facility.Name = price.FacilityName.Trim();
-        facility.HourlyRate = AdminMapping.Money(price.PricePerHour);
-        await facilities.UpdateFacilityAsync(facility);
+        AdminFacility saved = await parking.UpdateFacilityAsync(new AdminFacility
+        {
+            Id = id.ToString(),
+            Name = price.FacilityName,
+            HourlyRate = AdminMapping.Money(price.PricePerHour)
+        });
+        await audit.AddAsync("PRICE_CHANGED", $"{saved.Name}: {saved.HourlyRate} DKK/h");
         return NoContent();
     }
 
@@ -76,7 +83,7 @@ public class PricesController(FacilityData.FacilityDataClient facilities) : Cont
         return null;
     }
 
-    private static ParkingPriceDto ToDto(FacilityMessage f) => new()
+    private static ParkingPriceDto ToDto(AdminFacility f) => new()
     {
         Id = Guid.Parse(f.Id),
         FacilityName = f.Name,

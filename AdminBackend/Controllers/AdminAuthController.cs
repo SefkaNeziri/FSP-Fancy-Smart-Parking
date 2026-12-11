@@ -1,16 +1,16 @@
-using System.Security.Cryptography;
-using System.Text;
+using AdminBackend.Data;
 using AdminBackend.Dtos;
-using Fsp.Data.Grpc;
-using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AdminBackend.Controllers;
 
-/// <summary>Login for the admin website. Only active users with the role ADMIN are accepted.</summary>
+/// <summary>
+/// Login for the admin website. Admin accounts live in the Admin database (not in the
+/// parking system), so this is the only place that checks them.
+/// </summary>
 [ApiController]
 [Route("api/admin")]
-public class AdminAuthController(UserData.UserDataClient users) : ControllerBase
+public class AdminAuthController(AdminAccountRepository accounts, AuditLogRepository audit) : ControllerBase
 {
     private const string WrongCredentials = "Wrong email or password";
 
@@ -22,43 +22,27 @@ public class AdminAuthController(UserData.UserDataClient users) : ControllerBase
             return BadRequest(new { error = "Email and password are required" });
         }
 
-        UserMessage user;
-        try
-        {
-            user = await users.GetUserByEmailAsync(new EmailRequest { Email = login.Email });
-        }
-        catch (RpcException e) when (e.StatusCode == Grpc.Core.StatusCode.NotFound)
+        AdminAccount? account = await accounts.FindByEmailAsync(login.Email);
+        if (account is null || !BCrypt.Net.BCrypt.Verify(login.Password, account.PasswordHash))
         {
             return Unauthorized(new { error = WrongCredentials });
         }
-
-        // Same rule as for a wrong password: a non-admin account is rejected.
-        if (!PasswordMatches(login.Password, user.PasswordHash) || user.Role != "ADMIN")
-        {
-            return Unauthorized(new { error = WrongCredentials });
-        }
-        if (!user.IsActive)
+        if (!account.IsActive)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "This account is deactivated" });
         }
 
         return new AdminLoginResultDto
         {
-            Id = Guid.Parse(user.Id),
-            FullName = $"{user.FirstName} {user.LastName}".Trim(),
-            Email = user.Email,
-            Role = user.Role
+            Id = account.Id,
+            FullName = account.FullName,
+            Email = account.Email,
+            Role = "Admin"
         };
     }
 
-    /// <summary>BCrypt hashes (same as the Java server), plus old SHA-256 hashes for older accounts.</summary>
-    private static bool PasswordMatches(string password, string hash)
-    {
-        if (hash.StartsWith("$2"))
-        {
-            return BCrypt.Net.BCrypt.Verify(password, hash);
-        }
-        string sha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password))).ToLowerInvariant();
-        return string.Equals(sha256, hash, StringComparison.OrdinalIgnoreCase);
-    }
+    /// <summary>The latest changes made by admins (newest first).</summary>
+    [HttpGet("audit-log")]
+    public async Task<IEnumerable<AuditEntry>> AuditLog([FromQuery] int limit = 50) =>
+        await audit.LatestAsync(Math.Clamp(limit, 1, 500));
 }

@@ -13,13 +13,27 @@
     <artifactId>driver-service</artifactId>
     <version>1.0</version>
     <name>driver-service</name>
-    <description>Parking application server (application tier): REST for the driver and staff apps, gRPC client of the Data Service</description>
+    <description>Parking application server (application tier): REST for the driver and staff apps, gRPC server for the Admin backend, gRPC client of the Data Service</description>
 
     <properties>
         <java.version>25</java.version>
         <fsp.grpc.version>1.68.1</fsp.grpc.version>
         <fsp.protobuf.version>3.25.5</fsp.protobuf.version>
     </properties>
+
+    <!-- Spring Boot manages its own (newer) gRPC version. All io.grpc jars must have the same version,
+         otherwise starting the gRPC server fails, so this pins every io.grpc jar to fsp.grpc.version. -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-bom</artifactId>
+                <version>${fsp.grpc.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <!-- REST controllers for the client apps (lecture: Web Services / REST) -->

@@ -1,6 +1,6 @@
 # 3-tier migration – what changed and what each app has to do
 
-Branch: `feature/3-tier-data-service` (repository `FSP-Fancy-Smart-Parking`).
+Branch: `feature/new-architecture` (repository `FSP-Fancy-Smart-Parking`), follows the architecture diagram AD_2.
 
 The C# API Gateway is gone. The system now follows the approved 3-tier design:
 clients → REST → application servers (Java / C# Admin backend) → gRPC → C# Data Service → PostgreSQL.
@@ -54,8 +54,9 @@ Errors are JSON with a readable `message`, e.g. `{"status":409,"message":"Spot i
 ## Wenshi – admin website (`Adminstration-web`)
 
 The admin website now has its own backend: `AdminBackend/` (C#, port **5200**). It talks to the
-Data Service over gRPC (server-to-server). The REST endpoints match the website's `AdminApi`
-and models exactly, so only the addresses change:
+Java Parking application server over gRPC (server-to-server, port 9095) and has its own Admin
+database (admin accounts + log of admin changes). The REST endpoints match the website's `AdminApi`
+and models exactly, so only the addresses change (plus the interactive render mode fix below):
 
 ```json
 "ApiBaseUrls": {
@@ -65,6 +66,10 @@ and models exactly, so only the addresses change:
 }
 ```
 
+Also, without these two lines every button and form on the site does nothing:
+* `_Imports.razor`: add `@using Microsoft.AspNetCore.Components.Web`
+* `Components/App.razor`: `<HeadOutlet @rendermode="InteractiveServer"/>` and `<Routes @rendermode="InteractiveServer"/>`
+
 Notes:
 * A price is the hourly rate of a facility. "Save price" with a facility name that does not exist
   returns 404 – create facilities with `POST /api/facilities` (`{name, address, latitude, longitude, pricePerHour}`).
@@ -72,8 +77,9 @@ Notes:
 * Spot status labels are mapped: Available = AVAILABLE, Booked = RESERVED, In Use = OCCUPIED,
   Unavailable = UNAVAILABLE.
 * Deleting a spot that has reservations returns 409.
-* Optional: an admin login page can call `POST /api/admin/login` with `{email, password}`
-  (only active `ADMIN` accounts are accepted).
+* Optional: an admin login page can call `POST /api/admin/login` with `{email, password}`.
+  Admin accounts are in the Admin database (first account `admin@fsp.dk / admin123`). If the website
+  sends the logged-in admin's email in the `X-Admin-Email` header, it is written to the audit log.
 
 ## Sefka – driver mobile app (`DriverApp`) and driver desktop app
 
@@ -104,3 +110,6 @@ Your business logic stays; only the data access changed:
   * `DriverService.register` → `userRepository.registerDriver(user, vehicle)`
 * `DriverService.login` uses the new `AuthService` (roles `DRIVER` and `STAFF`, inactive accounts rejected).
 * `@Transactional` was removed: transactions are now the job of the data tier.
+* New package `admin/`: gRPC server (port 9095, `proto/parking_admin.proto`) used by the Admin backend.
+  `AdminParkingService` checks the admin rules (unique facility names, prices >= 0, valid spot statuses)
+  and stores the changes through the Data service, like the other use cases.

@@ -3,22 +3,28 @@
 Distributed parking system built as a **3-tier architecture** (as approved in the C2 / architecture diagrams).
 
 ```
- Presentation tier            Application tier                     Data tier
- ─────────────────            ────────────────                     ─────────
+ Presentation tier            Application tier                              Data tier
+ ─────────────────            ────────────────                              ─────────
+ Admin website (Blazor) ──REST─► Admin backend service ──SQL──► Admin database (PostgreSQL, fsp_admin)
+                                 (C#, ASP.NET Core, :5200)
+                                        │ gRPC (proto/parking_admin.proto)
+                                        ▼
  Driver desktop (JavaFX) ─┐
- Driver mobile (Android) ─┼─REST─► Parking application server ─┐
- Staff mobile (Android)  ─┘        (Java, Spring Boot, :9090)  ├─gRPC─► Data Service ──SQL──► PostgreSQL
-                                                               │        (C#, .NET, :5100)
- Admin website (Blazor) ───REST─► Admin backend ───────────────┘
-                                  (C#, ASP.NET Core, :5200)
+ Driver mobile (Android) ─┼─REST─► Parking application server ──gRPC──► Data service ──SQL──► Parking Facility DB
+ Staff mobile (Android)  ─┘        (Java, Spring Boot,                  (C#, .NET, :5100)     (PostgreSQL, fsp)
+                                    REST :9090, gRPC :9095)        (proto/parking_data.proto)
 ```
 
+This is exactly the architecture diagram AD_2: there is no API gateway.
+
 * **Java + C#**: the application server is Java, the Data Service and the Admin backend are C#.
-* **Server-to-server communication**: both application-tier servers call the Data Service.
-* **Two network technologies**: REST (clients → servers) and gRPC (servers → Data Service).
-* **Only the Data Service talks to the database.** The Java server and the Admin backend have no
-  database connection; they read and write data through the gRPC contract
-  [`proto/parking_data.proto`](proto/parking_data.proto).
+* **Server-to-server communication**: Admin backend → Parking application server (gRPC,
+  [`proto/parking_admin.proto`](proto/parking_admin.proto)) and Parking application server → Data service
+  (gRPC, [`proto/parking_data.proto`](proto/parking_data.proto)).
+* **Two network technologies**: REST (clients → servers) and gRPC (server → server).
+* **Two databases.** Only the Data service talks to the Parking Facility Database. The Admin backend
+  has its own Admin database (admin accounts for the website login + a log of every admin change);
+  parking data it shows (users, prices, spots) always comes from the Java server.
 
 ## Repository layout
 
@@ -26,10 +32,10 @@ Distributed parking system built as a **3-tier architecture** (as approved in th
 |---|---|---|
 | `proto/` | – | gRPC contract shared by Java and C# |
 | `DataService/` | data | C# gRPC server, plain SQL with Npgsql, owns all transactions |
-| `AdminBackend/` | application | C# REST API for the admin website, gRPC client of the Data Service |
-| `driver-service/` | application | Java Parking application server (driver + staff use cases), gRPC client |
+| `AdminBackend/` | application | C# REST API for the admin website, gRPC client of the Java server, owns the Admin database |
+| `driver-service/` | application | Java Parking application server: REST for driver + staff apps, gRPC server for the Admin backend (`admin/`), gRPC client of the Data service |
 | `src/` (root Maven project) | presentation | JavaFX driver desktop app, REST client of the Java server |
-| `database/` | data | `schema.sql` (full schema), `seed.sql` (local test data), `migrations/` |
+| `database/` | data | `schema.sql` (full schema), `seed.sql` (local test data), `migrations/`, `admin_schema.sql` (Admin database) |
 
 Repositories of the other clients: staff app `Chreld/FSP_StaffApp`, driver mobile app
 `SefkaNeziri/DriverApp`, admin website `wenshi-cai/Adminstration-web`.
@@ -74,12 +80,19 @@ cd driver-service
 
 Swagger UI: http://localhost:9090/swagger-ui.html
 
+The same process also starts the gRPC server for the Admin backend on port **9095** (`admin.grpc.port`).
+
 ### 4. Admin backend (C#, port 5200, REST)
 
 ```bash
 cd AdminBackend
 dotnet run
 ```
+
+Needs the Java server (gRPC on port 9095, `ParkingServer:Address`) and the Admin database
+(`ConnectionStrings:AdminDb`, default `Host=localhost;Database=fsp_admin;Username=postgres;Password=postgres`).
+On a local PostgreSQL the database `fsp_admin`, its tables and the first admin account
+(`admin@fsp.dk / admin123`) are created automatically on start. `GET /api/admin/audit-log` shows the admin changes.
 
 Swagger UI: http://localhost:5200/swagger
 

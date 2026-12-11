@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- Application tier for the admin website: REST API for Blazor, gRPC client of the Data Service. -->
+  <!-- Admin backend service: REST API for the Blazor admin website, gRPC client of the Parking
+       application server (Java), and the only component that uses the Admin database. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -12,11 +13,12 @@
     <PackageReference Include="Google.Protobuf" Version="3.27.2" />
     <PackageReference Include="Grpc.Tools" Version="2.64.0" PrivateAssets="All" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+    <PackageReference Include="Npgsql" Version="8.0.5" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
 
   <ItemGroup>
-    <Protobuf Include="..\proto\parking_data.proto" GrpcServices="Client" ProtoRoot="..\proto" Link="Protos\parking_data.proto" />
+    <Protobuf Include="..\proto\parking_admin.proto" GrpcServices="Client" ProtoRoot="..\proto" Link="Protos\parking_admin.proto" />
   </ItemGroup>
 
 </Project>

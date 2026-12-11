@@ -1,6 +1,4 @@
 using System.Globalization;
-using Fsp.Data.Grpc;
-using Grpc.Core;
 
 namespace AdminBackend.Services;
 
@@ -39,16 +37,4 @@ public static class AdminMapping
     public static decimal Money(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
 
     public static string Money(decimal value) => value.ToString(CultureInfo.InvariantCulture);
-
-    /// <summary>Finds a facility by its name (not case sensitive).</summary>
-    public static async Task<FacilityMessage?> FindFacilityByNameAsync(this FacilityData.FacilityDataClient facilities, string name)
-    {
-        FacilityList all = await facilities.ListFacilitiesAsync(new Google.Protobuf.WellKnownTypes.Empty());
-        return all.Facilities.FirstOrDefault(f => string.Equals(f.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>Returns the facility with this name or throws NOT_FOUND (answered as HTTP 404).</summary>
-    public static async Task<FacilityMessage> GetFacilityByNameAsync(this FacilityData.FacilityDataClient facilities, string name) =>
-        await facilities.FindFacilityByNameAsync(name)
-        ?? throw new RpcException(new Status(StatusCode.NotFound, $"Facility '{name}' does not exist. Create the facility first."));
 }

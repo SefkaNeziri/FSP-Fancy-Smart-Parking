@@ -1,20 +1,21 @@
+using AdminBackend.Data;
 using AdminBackend.Dtos;
 using AdminBackend.Services;
-using Fsp.Data.Grpc;
+using Fsp.Admin.Grpc;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AdminBackend.Controllers;
 
-/// <summary>Use case 10: manage user accounts.</summary>
+/// <summary>Use case 10: manage user accounts (through the Parking application server).</summary>
 [ApiController]
 [Route("api/users")]
-public class UsersController(UserData.UserDataClient users) : ControllerBase
+public class UsersController(ParkingAdmin.ParkingAdminClient parking, AuditLogRepository audit) : ControllerBase
 {
     [HttpGet]
     public async Task<IEnumerable<UserAccountDto>> GetUsers()
     {
-        UserList list = await users.ListUsersAsync(new Empty());
+        AdminUserList list = await parking.ListUsersAsync(new Empty());
         return list.Users.Select(u => new UserAccountDto
         {
             Id = Guid.Parse(u.Id),
@@ -28,7 +29,12 @@ public class UsersController(UserData.UserDataClient users) : ControllerBase
     [HttpPatch("{id:guid}/status")]
     public async Task<IActionResult> SetUserStatus(Guid id, [FromBody] UserStatusDto status)
     {
-        await users.SetUserActiveAsync(new SetUserActiveRequest { Id = id.ToString(), IsActive = status.IsActive });
+        AdminUser user = await parking.SetUserActiveAsync(new AdminSetUserActiveRequest
+        {
+            Id = id.ToString(),
+            IsActive = status.IsActive
+        });
+        await audit.AddAsync(status.IsActive ? "USER_ACTIVATED" : "USER_DEACTIVATED", user.Email);
         return NoContent();
     }
 }
