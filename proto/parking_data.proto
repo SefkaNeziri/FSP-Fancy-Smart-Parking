@@ -65,7 +65,7 @@ message SpotMessage {
   string id = 1;
   string facility_id = 2;
   string spot_number = 3;
-  string current_status = 4;       // AVAILABLE / RESERVED / OCCUPIED / UNAVAILABLE
+  string current_status = 4;       // AVAILABLE / RESERVED / OCCUPIED / OUT_OF_SERVICE
   bool is_accessible = 5;
   string facility_name = 6;        // filled when reading, ignored when writing
 }

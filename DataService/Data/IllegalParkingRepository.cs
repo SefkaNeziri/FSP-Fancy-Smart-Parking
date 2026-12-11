@@ -2,11 +2,14 @@ using Npgsql;
 
 namespace DataService.Data;
 
-/// <summary>Table "illegal_parking_reports" (written by parking staff).</summary>
+/// <summary>
+/// Table "illegal_parking_reports" (written by parking staff). Column names follow the table the
+/// staff backend created on the shared database (time column "reported_at").
+/// </summary>
 public sealed class IllegalParkingRepository(NpgsqlDataSource db)
 {
     private const string Columns =
-        "id, spot_id, vehicle_id, country_code, license_plate, note, created_at";
+        "id, spot_id, vehicle_id, country_code, license_plate, note, reported_at";
 
     /// <summary>Saves the report and marks the spot OCCUPIED in one transaction.</summary>
     public async Task<IllegalParkingReport> CreateAsync(IllegalParkingReport report)
@@ -17,8 +20,8 @@ public sealed class IllegalParkingRepository(NpgsqlDataSource db)
         IllegalParkingReport saved;
         await using (var insert = new NpgsqlCommand(
             $"""
-             INSERT INTO illegal_parking_reports (spot_id, vehicle_id, country_code, license_plate, note)
-             VALUES (@spot, @vehicle, @country, @plate, @note)
+             INSERT INTO illegal_parking_reports (spot_id, vehicle_id, country_code, license_plate, note, reported_at)
+             VALUES (@spot, @vehicle, @country, @plate, @note, now())
              RETURNING {Columns}
              """, connection, transaction))
         {
@@ -45,8 +48,8 @@ public sealed class IllegalParkingRepository(NpgsqlDataSource db)
         r.GetGuid(0),
         r.GetGuid(1),
         r.GetNullableGuid(2),
-        r.GetString(3),
-        r.GetString(4),
+        r.GetNullableString(3) ?? "",
+        r.GetNullableString(4) ?? "",
         r.GetNullableString(5),
         r.GetDateTime(6));
 }

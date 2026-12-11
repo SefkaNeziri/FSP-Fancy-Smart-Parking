@@ -11,8 +11,8 @@ ALTER TABLE parking_spots ADD COLUMN IF NOT EXISTS is_accessible boolean NOT NUL
 -- Staff app reads the country code of a car (already added by the staff backend in most setups).
 ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS country_code character varying;
 
--- Admin can take a spot out of use ("Unavailable" in the admin website).
-ALTER TYPE spot_status ADD VALUE IF NOT EXISTS 'UNAVAILABLE';
+-- "Unavailable" in the admin website is stored as the existing spot status OUT_OF_SERVICE,
+-- so the spot_status type does not need to change.
 
 -- Reports from the staff app (already exists if the staff backend created it).
 CREATE TABLE IF NOT EXISTS illegal_parking_reports (
@@ -22,6 +22,6 @@ CREATE TABLE IF NOT EXISTS illegal_parking_reports (
   country_code character varying NOT NULL,
   license_plate character varying NOT NULL,
   note text,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  reported_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT illegal_parking_reports_pkey PRIMARY KEY (id)
 );

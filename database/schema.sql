@@ -5,7 +5,7 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
-CREATE TYPE spot_status AS ENUM ('AVAILABLE', 'RESERVED', 'OCCUPIED', 'UNAVAILABLE');
+CREATE TYPE spot_status AS ENUM ('AVAILABLE', 'RESERVED', 'OCCUPIED', 'OUT_OF_SERVICE');
 CREATE TYPE reservation_status AS ENUM ('PENDING_PAYMENT', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'CANCELLED');
 CREATE TYPE payment_status AS ENUM ('PENDING', 'COMPLETED', 'FAILED', 'REFUNDED');
 CREATE TYPE notification_type AS ENUM ('RESERVATION_CONFIRMATION', 'EXPIRATION_WARNING', 'CANCELLATION');
@@ -108,7 +108,7 @@ CREATE TABLE illegal_parking_reports (
   country_code character varying NOT NULL,
   license_plate character varying NOT NULL,
   note text,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  reported_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT illegal_parking_reports_pkey PRIMARY KEY (id),
   CONSTRAINT illegal_parking_reports_spot_id_fkey FOREIGN KEY (spot_id) REFERENCES parking_spots(id),
   CONSTRAINT illegal_parking_reports_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES vehicles(id)

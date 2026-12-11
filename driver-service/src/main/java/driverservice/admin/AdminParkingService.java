@@ -29,7 +29,7 @@ import java.util.Set;
 @Service
 public class AdminParkingService {
 
-    private static final Set<String> SPOT_STATUSES = Set.of("AVAILABLE", "RESERVED", "OCCUPIED", "UNAVAILABLE");
+    private static final Set<String> SPOT_STATUSES = Set.of("AVAILABLE", "RESERVED", "OCCUPIED", "OUT_OF_SERVICE");
 
     private final DataServiceClient data;
 

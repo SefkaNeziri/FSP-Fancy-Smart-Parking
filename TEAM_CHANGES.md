@@ -12,7 +12,7 @@ See [README.md](README.md) for the diagram and how to run everything.
   `driver-service/src/main/resources/application.properties` and is still in the git history.
   The new code keeps no password in git (only the Data Service connects, using user secrets).
 * Run `database/migrations/001_three_tier.sql` once in the Supabase SQL editor
-  (adds `users.is_active`, `parking_spots.is_accessible`, the spot status `UNAVAILABLE`).
+  (adds `users.is_active` and `parking_spots.is_accessible`; nothing else changes).
 
 ## REST API of the Parking application server (Java, `http://<host>:9090`)
 
@@ -75,7 +75,7 @@ Notes:
   returns 404 – create facilities with `POST /api/facilities` (`{name, address, latitude, longitude, pricePerHour}`).
   Deleting a price returns 409 (a facility always has a price).
 * Spot status labels are mapped: Available = AVAILABLE, Booked = RESERVED, In Use = OCCUPIED,
-  Unavailable = UNAVAILABLE.
+  Unavailable = OUT_OF_SERVICE.
 * Deleting a spot that has reservations returns 409.
 * Optional: an admin login page can call `POST /api/admin/login` with `{email, password}`.
   Admin accounts are in the Admin database (first account `admin@fsp.dk / admin123`). If the website

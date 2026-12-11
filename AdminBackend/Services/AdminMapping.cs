@@ -11,7 +11,7 @@ public static class AdminMapping
         ["AVAILABLE"] = "Available",
         ["RESERVED"] = "Booked",
         ["OCCUPIED"] = "In Use",
-        ["UNAVAILABLE"] = "Unavailable"
+        ["OUT_OF_SERVICE"] = "Unavailable"
     };
 
     public static string SpotStatusLabel(string databaseValue) =>
