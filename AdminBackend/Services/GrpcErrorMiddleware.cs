@@ -3,7 +3,7 @@ using Grpc.Core;
 namespace AdminBackend.Services;
 
 /// <summary>
-/// Translates errors from the Parking application server (gRPC status codes) into HTTP responses for the website.
+/// Translates errors from the Data Service (gRPC status codes) into HTTP responses for the website.
 /// </summary>
 public sealed class GrpcErrorMiddleware(RequestDelegate next, ILogger<GrpcErrorMiddleware> logger)
 {
@@ -24,16 +24,13 @@ public sealed class GrpcErrorMiddleware(RequestDelegate next, ILogger<GrpcErrorM
                 _ => StatusCodes.Status500InternalServerError
             };
 
-            // UNAVAILABLE with our own text comes from the Java server (its Data service is down);
-            // any other UNAVAILABLE means the Java server itself cannot be reached.
             string message = status == StatusCodes.Status503ServiceUnavailable
-                && !e.Status.Detail.StartsWith("The Data service", StringComparison.Ordinal)
-                ? "The Parking application server is not reachable. Please try again later."
+                ? "The Data Service is not reachable. Please try again later."
                 : e.Status.Detail;
 
             if (status >= 500)
             {
-                logger.LogError(e, "Parking application server call failed");
+                logger.LogError(e, "Data Service call failed");
             }
 
             context.Response.StatusCode = status;

@@ -1,21 +1,21 @@
-using AdminBackend.Data;
 using AdminBackend.Dtos;
 using AdminBackend.Services;
-using Fsp.Admin.Grpc;
-using Google.Protobuf.WellKnownTypes;
+using Fsp.Data.Grpc;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AdminBackend.Controllers;
 
-/// <summary>Use case 12: add and manage parking spots (through the Parking application server).</summary>
+/// <summary>Use case 12: add and manage parking spots.</summary>
 [ApiController]
 [Route("api/parking-spots")]
-public class ParkingSpotsController(ParkingAdmin.ParkingAdminClient parking, AuditLogRepository audit) : ControllerBase
+public class ParkingSpotsController(
+    SpotData.SpotDataClient spots,
+    FacilityData.FacilityDataClient facilities) : ControllerBase
 {
     [HttpGet]
     public async Task<IEnumerable<ParkingSpotDto>> GetSpots()
     {
-        AdminSpotList list = await parking.ListSpotsAsync(new Empty());
+        SpotList list = await spots.ListSpotsAsync(new ListSpotsRequest());
         return list.Spots.Select(ToDto);
     }
 
@@ -27,8 +27,14 @@ public class ParkingSpotsController(ParkingAdmin.ParkingAdminClient parking, Aud
             return BadRequest(new { error = "Spot number is required" });
         }
 
-        AdminSpot created = await parking.CreateSpotAsync(ToMessage(spot));
-        await audit.AddAsync("SPOT_CREATED", $"{created.FacilityName} {created.SpotNumber}");
+        FacilityMessage facility = await facilities.GetFacilityByNameAsync(spot.FacilityName);
+        SpotMessage created = await spots.CreateSpotAsync(new SpotMessage
+        {
+            FacilityId = facility.Id,
+            SpotNumber = spot.SpotNumber.Trim(),
+            CurrentStatus = AdminMapping.SpotStatusValue(spot.Status),
+            IsAccessible = spot.IsAccessible
+        });
         return CreatedAtAction(nameof(GetSpots), ToDto(created));
     }
 
@@ -40,10 +46,15 @@ public class ParkingSpotsController(ParkingAdmin.ParkingAdminClient parking, Aud
             return BadRequest(new { error = "Spot number is required" });
         }
 
-        AdminSpot message = ToMessage(spot);
-        message.Id = id.ToString();
-        AdminSpot saved = await parking.UpdateSpotAsync(message);
-        await audit.AddAsync("SPOT_UPDATED", $"{saved.FacilityName} {saved.SpotNumber} -> {saved.Status}");
+        FacilityMessage facility = await facilities.GetFacilityByNameAsync(spot.FacilityName);
+        await spots.UpdateSpotAsync(new SpotMessage
+        {
+            Id = id.ToString(),
+            FacilityId = facility.Id,
+            SpotNumber = spot.SpotNumber.Trim(),
+            CurrentStatus = AdminMapping.SpotStatusValue(spot.Status),
+            IsAccessible = spot.IsAccessible
+        });
         return NoContent();
     }
 
@@ -51,25 +62,16 @@ public class ParkingSpotsController(ParkingAdmin.ParkingAdminClient parking, Aud
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteSpot(Guid id)
     {
-        await parking.DeleteSpotAsync(new AdminIdRequest { Id = id.ToString() });
-        await audit.AddAsync("SPOT_DELETED", id.ToString());
+        await spots.DeleteSpotAsync(new IdRequest { Id = id.ToString() });
         return NoContent();
     }
 
-    private static AdminSpot ToMessage(ParkingSpotDto spot) => new()
-    {
-        FacilityName = spot.FacilityName ?? "",
-        SpotNumber = spot.SpotNumber.Trim(),
-        Status = AdminMapping.SpotStatusValue(spot.Status),
-        IsAccessible = spot.IsAccessible
-    };
-
-    private static ParkingSpotDto ToDto(AdminSpot s) => new()
+    private static ParkingSpotDto ToDto(SpotMessage s) => new()
     {
         Id = Guid.Parse(s.Id),
         FacilityName = s.FacilityName,
         SpotNumber = s.SpotNumber,
-        Status = AdminMapping.SpotStatusLabel(s.Status),
+        Status = AdminMapping.SpotStatusLabel(s.CurrentStatus),
         IsAccessible = s.IsAccessible
     };
 }
