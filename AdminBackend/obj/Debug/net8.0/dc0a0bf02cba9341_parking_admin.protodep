@@ -1,3 +1,0 @@
-obj\Debug\net8.0/ParkingAdmin.cs \
-obj\Debug\net8.0/ParkingAdminGrpc.cs: C:/Users/polsk/.nuget/packages/grpc.tools/2.64.0/build/native/include/google/protobuf/empty.proto\
- ../proto/parking_admin.proto
