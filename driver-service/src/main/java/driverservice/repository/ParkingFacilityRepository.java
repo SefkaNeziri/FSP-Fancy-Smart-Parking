@@ -1,14 +1,9 @@
 package driverservice.repository;
 
 import driverservice.model.ParkingFacility;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
-public interface ParkingFacilityRepository {
-
-    List<ParkingFacility> findAll();
-
-    Optional<ParkingFacility> findById(UUID id);
+public interface ParkingFacilityRepository extends JpaRepository<ParkingFacility, UUID> {
 }

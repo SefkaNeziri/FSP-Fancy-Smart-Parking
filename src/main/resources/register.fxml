@@ -14,7 +14,7 @@
 
     <children>
         <VBox alignment="CENTER"
-              spacing="7"
+              spacing="11"
               maxWidth="420"
               styleClass="form-card">
 
@@ -35,12 +35,6 @@
 
                 <TextField fx:id="emailField"
                            promptText="Enter your email"
-                           maxWidth="320"/>
-
-                <Label text="License Plate"/>
-
-                <TextField fx:id="licensePlateField"
-                           promptText="e.g. AB12345"
                            maxWidth="320"/>
 
                 <Label text="Password"/>

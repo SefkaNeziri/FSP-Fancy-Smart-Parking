@@ -34,18 +34,12 @@
                        text="No reservation selected"
                        styleClass="price-label"/>
 
-                <Label text="Card Number"/>
-
-                <TextField fx:id="cardNumberField"
-                           promptText="16 digits"
-                           maxWidth="320"/>
-
-                <Button text="Pay Reservation"
+                <Button text="Simulate Payment"
                         onAction="#handleSimulatePayment"
                         styleClass="primary-button"
                         prefWidth="220"/>
 
-                <Label text="Simulated payment - no real money is charged (any 16-digit card number is accepted)"
+                <Label text="Demo only - no real payment will be processed"
                        styleClass="demo-label"
                        wrapText="true"/>
             </children>

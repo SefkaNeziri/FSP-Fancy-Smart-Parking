@@ -1,8 +1,7 @@
 
 package fsp.driverFrontend.Controller;
 
-import fsp.driverFrontend.ApiClient;
-import fsp.driverFrontend.Session;
+import fsp.driverFrontend.DemoData;
 import fsp.driverFrontend.Navigator;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -36,14 +35,16 @@ public class LoginController {
       return;
     }
 
-    // Verify the credentials on the Parking application server
-    // (Java server -> C# Data Service -> database). Drivers and staff may log in.
-    try {
-      Session.start(ApiClient.login(email, password));
-    } catch (ApiClient.ApiException e) {
-      showMessage(e.getMessage());
+    // Verify credentials against database via C# Gateway -> Java driver-service
+    boolean authenticated = fsp.driverFrontend.ApiClient.login(email, password);
+
+    if (!authenticated) {
+      showMessage("Wrong email or password. Please try again or register a new account.");
       return;
     }
+
+    // Store authenticated driver email in session
+    DemoData.currentDriverEmail = email;
 
     // Opens the application's main screen.
     Navigator.goTo(event, "dashboard.fxml");

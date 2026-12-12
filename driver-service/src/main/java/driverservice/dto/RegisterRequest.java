@@ -12,7 +12,6 @@ public record RegisterRequest(
         String phoneNumber,
         String licensePlate,
         String brand,
-        String model,
-        String countryCode   // optional, e.g. "DK"
+        String model
 ) {
 }

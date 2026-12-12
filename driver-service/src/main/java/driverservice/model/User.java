@@ -1,36 +1,43 @@
 package driverservice.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * Data from the table: users  (a driver account)
- * Plain Java object - it is read and saved through the C# Data Service (gRPC),
- * not directly in the database.
+ * Table: users  (a driver account)
  */
+@Entity
+@Table(name = "users")
 public class User {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     private String email;
 
     @JsonIgnore // never send the password hash to the client
+    @Column(name = "password_hash")
     private String passwordHash;
 
+    @Column(name = "first_name")
     private String firstName;
 
+    @Column(name = "last_name")
     private String lastName;
 
+    @Column(name = "phone_number")
     private String phoneNumber;
 
     private String role = "DRIVER";
 
-    private boolean active = true;
-
+    @Column(name = "created_at")
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
+    @Column(name = "updated_at")
     private OffsetDateTime updatedAt = OffsetDateTime.now();
 
     public User() {
@@ -56,9 +63,6 @@ public class User {
 
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
-
-    public boolean isActive() { return active; }
-    public void setActive(boolean active) { this.active = active; }
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }

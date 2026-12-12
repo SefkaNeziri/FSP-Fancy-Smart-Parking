@@ -3,11 +3,14 @@ package driverservice.service;
 import driverservice.dto.ReservationRequest;
 import driverservice.model.ParkingFacility;
 import driverservice.model.ParkingSpot;
+import driverservice.model.Payment;
 import driverservice.model.Reservation;
 import driverservice.repository.ParkingSpotRepository;
+import driverservice.repository.PaymentRepository;
 import driverservice.repository.ReservationRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -19,31 +22,36 @@ import java.util.UUID;
 /**
  * Use case 2: Reserve a parking spot
  * Use case 6: Cancel a reservation
- *
- * The business rules (validation, price) are checked here. Saving the reservation and locking the
- * spot happen together in the Data Service, in one database transaction.
  */
 @Service
 public class ReservationService {
 
     private final ReservationRepository reservationRepository;
     private final ParkingSpotRepository spotRepository;
+    private final PaymentRepository paymentRepository;
     private final ParkingService parkingService;
     private final DriverService driverService;
     private final NotificationService notificationService;
 
     public ReservationService(ReservationRepository reservationRepository,
                               ParkingSpotRepository spotRepository,
+                              PaymentRepository paymentRepository,
                               ParkingService parkingService,
                               DriverService driverService,
                               NotificationService notificationService) {
         this.reservationRepository = reservationRepository;
         this.spotRepository = spotRepository;
+        this.paymentRepository = paymentRepository;
         this.parkingService = parkingService;
         this.driverService = driverService;
         this.notificationService = notificationService;
     }
 
+    /**
+     * @Transactional = everything happens in one DB transaction:
+     * either the reservation is created AND the spot is locked, or nothing happens.
+     */
+    @Transactional
     public Reservation create(ReservationRequest request) {
         driverService.getDriver(request.driverId()); // driver must exist
         if (request.durationHours() <= 0) {
@@ -53,7 +61,7 @@ public class ReservationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start time is required");
         }
 
-        // 1. verify the spot is still available (quick check with a clear error message)
+        // 1. verify the spot is still available
         ParkingSpot spot = spotRepository.findById(request.spotId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Spot not found"));
         if (!"AVAILABLE".equals(spot.getCurrentStatus())) {
@@ -73,10 +81,11 @@ public class ReservationService {
         reservation.setEndTime(request.startTime().plusHours(request.durationHours()));
         reservation.setTotalPrice(price);
         reservation.setStatus("PENDING_PAYMENT");
+        reservation = reservationRepository.save(reservation);
 
-        // 4. save it and lock the spot in ONE transaction in the Data Service.
-        //    If another driver was faster, the Data Service refuses and we answer 409 CONFLICT.
-        reservation = reservationRepository.createAndLockSpot(reservation);
+        // 4. lock the spot -> nobody else can book it
+        spot.setCurrentStatus("RESERVED");
+        spotRepository.save(spot);
 
         // 5. notify the driver (use case 5, trigger A)
         notificationService.send(request.driverId(), reservation.getId(), "Reservation successful",
@@ -86,22 +95,40 @@ public class ReservationService {
         return reservation;
     }
 
+    @Transactional
     public Reservation cancel(UUID reservationId) {
         Reservation reservation = getById(reservationId);
         if ("CANCELLED".equals(reservation.getStatus()) || "COMPLETED".equals(reservation.getStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reservation cannot be cancelled");
         }
 
-        // reservation -> CANCELLED, spot -> AVAILABLE, paid -> REFUNDED (one transaction in the Data Service)
-        ReservationRepository.CancelResult result = reservationRepository.cancel(reservationId);
+        // 1. reservation -> CANCELLED
+        reservation.setStatus("CANCELLED");
+        reservationRepository.save(reservation);
 
-        // notify the driver
+        // 2. spot -> AVAILABLE again
+        spotRepository.findById(reservation.getSpotId()).ifPresent(spot -> {
+            spot.setCurrentStatus("AVAILABLE");
+            spotRepository.save(spot);
+        });
+
+        // 3. if it was paid -> refund
+        boolean refunded = false;
+        for (Payment p : paymentRepository.findByReservationId(reservationId)) {
+            if ("COMPLETED".equals(p.getPaymentStatus())) {
+                p.setPaymentStatus("REFUNDED");
+                paymentRepository.save(p);
+                refunded = true;
+            }
+        }
+
+        // 4. notify the driver
         notificationService.send(reservation.getDriverId(), reservationId, "Reservation cancelled",
-                result.refunded() ? "Your reservation was cancelled and the payment will be refunded."
-                                  : "Your reservation was cancelled.",
+                refunded ? "Your reservation was cancelled and the payment will be refunded."
+                         : "Your reservation was cancelled.",
                 "CANCELLATION");
 
-        return result.reservation();
+        return reservation;
     }
 
     public Reservation getById(UUID reservationId) {
@@ -118,5 +145,9 @@ public class ReservationService {
         Reservation reservation = getById(reservationId);
         long minutes = Duration.between(OffsetDateTime.now(), reservation.getEndTime()).toMinutes();
         return Math.max(minutes, 0);
+    }
+
+    public void save(Reservation reservation) {
+        reservationRepository.save(reservation);
     }
 }
