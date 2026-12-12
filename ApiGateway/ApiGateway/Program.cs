@@ -11,6 +11,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddSingleton<INotificationService, NotificationService>();
 builder.Services.AddHostedService<ReservationReminderTimer>();
 builder.Services.AddHttpClient();
+builder.Services.AddSingleton<AdminRepository>();
 
 var app = builder.Build();
 
