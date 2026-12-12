@@ -8,6 +8,14 @@
 
   <ItemGroup>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageReference Include="Google.Protobuf" Version="3.27.1" />
+    <PackageReference Include="Grpc.Net.ClientFactory" Version="2.62.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.62.0" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- same .proto file as the gateway, so both sides share one contract -->
+    <Protobuf Include="..\ApiGateway\ApiGateway\Protos\admin.proto" GrpcServices="Client" Link="Protos\admin.proto" />
   </ItemGroup>
 
 </Project>

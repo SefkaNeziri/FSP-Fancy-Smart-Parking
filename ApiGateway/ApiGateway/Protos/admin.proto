@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+option csharp_namespace = "ApiGateway.Grpc.Admin";
+
+package admin;
+
+// Admin backend -> API gateway (server-to-server over gRPC)
+service AdminService {
+  rpc GetUsers (Empty) returns (UserList);
+  rpc SetUserActive (SetUserActiveRequest) returns (Empty);
+  rpc GetPrices (Empty) returns (PriceList);
+  rpc UpdatePrice (UpdatePriceRequest) returns (Empty);
+  rpc GetSpots (Empty) returns (SpotList);
+  rpc CreateSpot (Spot) returns (Spot);
+  rpc UpdateSpot (Spot) returns (Empty);
+  rpc DeleteSpot (IdRequest) returns (Empty);
+}
+
+message Empty {}
+message IdRequest { string id = 1; }
+
+message User {
+  string id = 1;
+  string full_name = 2;
+  string email = 3;
+  string role = 4;
+  bool is_active = 5;
+}
+message UserList { repeated User users = 1; }
+message SetUserActiveRequest { string id = 1; bool is_active = 2; }
+
+message Price {
+  string id = 1;
+  string facility_name = 2;
+  double price_per_hour = 3;
+  string currency = 4;
+}
+message PriceList { repeated Price prices = 1; }
+message UpdatePriceRequest { string id = 1; double price_per_hour = 2; }
+
+message Spot {
+  string id = 1;
+  string facility_name = 2;
+  string spot_number = 3;
+  string status = 4;
+  bool is_accessible = 5;
+}
+message SpotList { repeated Spot spots = 1; }

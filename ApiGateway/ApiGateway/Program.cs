@@ -27,5 +27,6 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapGrpcService<ParkingGrpcService>();
+app.MapGrpcService<AdminGrpcService>();
 
 app.Run();
