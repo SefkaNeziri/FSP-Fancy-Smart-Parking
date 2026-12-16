@@ -65,11 +65,19 @@ public class ReservationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start time is required");
         }
 
-        // 1. verify the spot is still available
-        ParkingSpot spot = spotRepository.findById(request.spotId())
+        // 1. lock the spot row (other requests for this spot wait here until we commit)
+        ParkingSpot spot = spotRepository.findByIdForUpdate(request.spotId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Spot not found"));
         if (!"AVAILABLE".equals(spot.getCurrentStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Spot is not available");
+        }
+
+        // 1b. prevent double booking: no other reservation may overlap this time period
+        OffsetDateTime start = request.startTime();
+        OffsetDateTime end = start.plusHours(request.durationHours());
+        if (reservationRepository.existsBySpotIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
+                spot.getId(), List.of("PENDING_PAYMENT", "CONFIRMED", "ACTIVE"), end, start)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Spot is already booked for this time");
         }
 
         // 2. calculate price = hourly rate * hours
@@ -81,8 +89,8 @@ public class ReservationService {
         reservation.setDriverId(request.driverId());
         reservation.setSpotId(spot.getId());
         reservation.setVehicleId(request.vehicleId());
-        reservation.setStartTime(request.startTime());
-        reservation.setEndTime(request.startTime().plusHours(request.durationHours()));
+        reservation.setStartTime(start);
+        reservation.setEndTime(end);
         reservation.setTotalPrice(price);
         reservation.setStatus("PENDING_PAYMENT");
         reservation = reservationRepository.save(reservation);
