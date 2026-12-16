@@ -1,5 +1,6 @@
 package driverservice.controller;
 
+import driverservice.dto.AddVehicleRequest;
 import driverservice.dto.DriverProfileResponse;
 import driverservice.dto.RegisterRequest;
 import driverservice.model.Notification;
@@ -55,8 +56,8 @@ public class DriverController {
     // POST /api/drivers/{id}/vehicles
     @PostMapping("/{id}/vehicles")
     @ResponseStatus(HttpStatus.CREATED)
-    public Vehicle addVehicle(@PathVariable UUID id, @RequestBody Vehicle vehicle) {
-        return driverService.addVehicle(id, vehicle);
+    public Vehicle addVehicle(@PathVariable UUID id, @RequestBody AddVehicleRequest request) {
+        return driverService.addVehicle(id, request);
     }
 
     // GET /api/drivers/{id}/reservations
