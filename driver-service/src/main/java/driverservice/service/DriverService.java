@@ -1,5 +1,6 @@
 package driverservice.service;
 
+import driverservice.dto.AddVehicleRequest;
 import driverservice.dto.DriverProfileResponse;
 import driverservice.dto.LoginRequest;
 import driverservice.dto.RegisterRequest;
@@ -96,9 +97,18 @@ public class DriverService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Driver not found"));
     }
 
-    public Vehicle addVehicle(UUID driverId, Vehicle vehicle) {
+    public Vehicle addVehicle(UUID driverId, AddVehicleRequest request) {
         getDriver(driverId); // check driver exists
+        if (request.licensePlate() == null || request.licensePlate().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "License plate is required");
+        }
+        // always a NEW vehicle -> the client cannot overwrite an existing one by sending its id
+        Vehicle vehicle = new Vehicle();
         vehicle.setDriverId(driverId);
+        vehicle.setLicensePlate(request.licensePlate());
+        vehicle.setBrand(request.brand());
+        vehicle.setModel(request.model());
+        vehicle.setIsDefault(false);
         return vehicleRepository.save(vehicle);
     }
 
