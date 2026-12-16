@@ -5,9 +5,11 @@ import driverservice.model.ParkingFacility;
 import driverservice.model.ParkingSpot;
 import driverservice.model.Payment;
 import driverservice.model.Reservation;
+import driverservice.model.Vehicle;
 import driverservice.repository.ParkingSpotRepository;
 import driverservice.repository.PaymentRepository;
 import driverservice.repository.ReservationRepository;
+import driverservice.repository.VehicleRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -36,19 +38,22 @@ public class ReservationService {
     private final ParkingService parkingService;
     private final DriverService driverService;
     private final NotificationService notificationService;
+    private final VehicleRepository vehicleRepository;
 
     public ReservationService(ReservationRepository reservationRepository,
                               ParkingSpotRepository spotRepository,
                               PaymentRepository paymentRepository,
                               ParkingService parkingService,
                               DriverService driverService,
-                              NotificationService notificationService) {
+                              NotificationService notificationService,
+                              VehicleRepository vehicleRepository) {
         this.reservationRepository = reservationRepository;
         this.spotRepository = spotRepository;
         this.paymentRepository = paymentRepository;
         this.parkingService = parkingService;
         this.driverService = driverService;
         this.notificationService = notificationService;
+        this.vehicleRepository = vehicleRepository;
     }
 
     /**
@@ -63,6 +68,15 @@ public class ReservationService {
         }
         if (request.startTime() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start time is required");
+        }
+        // the vehicle must exist and belong to this driver
+        if (request.vehicleId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vehicle is required");
+        }
+        Vehicle vehicle = vehicleRepository.findById(request.vehicleId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
+        if (!request.driverId().equals(vehicle.getDriverId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vehicle does not belong to this driver");
         }
 
         // 1. lock the spot row (other requests for this spot wait here until we commit)
