@@ -9,6 +9,7 @@ import driverservice.repository.ParkingSpotRepository;
 import driverservice.repository.PaymentRepository;
 import driverservice.repository.ReservationRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,6 +26,9 @@ import java.util.UUID;
  */
 @Service
 public class ReservationService {
+
+    /** Unpaid reservations are cancelled after this many minutes. */
+    private static final long PAYMENT_TIMEOUT_MINUTES = 15;
 
     private final ReservationRepository reservationRepository;
     private final ParkingSpotRepository spotRepository;
@@ -149,5 +153,51 @@ public class ReservationService {
 
     public void save(Reservation reservation) {
         reservationRepository.save(reservation);
+    }
+
+    /**
+     * Runs every minute and moves reservations through their life cycle:
+     * - CONFIRMED and start time reached          -> ACTIVE
+     * - CONFIRMED/ACTIVE and end time passed      -> COMPLETED, spot AVAILABLE again
+     * - PENDING_PAYMENT not paid within 15 minutes -> CANCELLED, spot AVAILABLE again
+     */
+    @Scheduled(fixedRate = 60000)
+    @Transactional
+    public void updateReservationStatuses() {
+        OffsetDateTime now = OffsetDateTime.now();
+
+        for (Reservation r : reservationRepository.findByStatusIn(List.of("CONFIRMED", "ACTIVE"))) {
+            if (!r.getEndTime().isAfter(now)) {
+                r.setStatus("COMPLETED");
+                reservationRepository.save(r);
+                releaseSpot(r.getSpotId());
+            } else if ("CONFIRMED".equals(r.getStatus()) && !r.getStartTime().isAfter(now)) {
+                r.setStatus("ACTIVE");
+                reservationRepository.save(r);
+            }
+        }
+
+        OffsetDateTime paymentDeadline = now.minusMinutes(PAYMENT_TIMEOUT_MINUTES);
+        for (Reservation r : reservationRepository.findByStatusIn(List.of("PENDING_PAYMENT"))) {
+            if (r.getCreatedAt() != null && r.getCreatedAt().isBefore(paymentDeadline)) {
+                r.setStatus("CANCELLED");
+                reservationRepository.save(r);
+                releaseSpot(r.getSpotId());
+                notificationService.send(r.getDriverId(), r.getId(), "Reservation expired",
+                        "Your reservation was cancelled because it was not paid within "
+                                + PAYMENT_TIMEOUT_MINUTES + " minutes.",
+                        "CANCELLATION");
+            }
+        }
+    }
+
+    /** Spot goes back to AVAILABLE, but only if it is still RESERVED (staff may have marked it OCCUPIED). */
+    private void releaseSpot(UUID spotId) {
+        spotRepository.findById(spotId).ifPresent(spot -> {
+            if ("RESERVED".equals(spot.getCurrentStatus())) {
+                spot.setCurrentStatus("AVAILABLE");
+                spotRepository.save(spot);
+            }
+        });
     }
 }
